@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Accept Android SDK Licenses
+      - name: Accept Android SDK Licenses & Verify Platform
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -39,31 +39,108 @@ jobs:
         with:
           gradle-version: 9.3.1
 
-      - name: Prepare .env, google-services.json, and debug.keystore for CI build
+      - name: Validate & Prepare .env, google-services.json, and debug.keystore
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          set -e
           if [ ! -f ".env" ] && [ -f ".env.example" ]; then
             cp .env.example .env
           fi
 
-          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\n\r ' | base64 --decode > app/google-services.json
-            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret"
-          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret"
+          # 1. Safely restore & validate app/google-services.json (only overwrite if valid JSON matching package + OAuth client)
+          python3 - <<'PYEOF'
+          import base64, json, os
+
+          target = "app/google-services.json"
+          candidates = [
+              ("GOOGLE_SERVICES_JSON", os.environ.get("GOOGLE_SERVICES_JSON", "").strip()),
+              ("GOOGLE_SERVICES_JSON_BASE64", os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "").strip()),
+          ]
+
+          def parse_gs(raw: str):
+              if not raw:
+                  return None
+              cleaned = raw.strip().strip("`").strip()
+              # Try raw JSON first
+              try:
+                  return json.loads(cleaned)
+              except Exception:
+                  pass
+              # Try base64-decoded JSON
+              try:
+                  decoded = base64.b64decode("".join(cleaned.split())).decode("utf-8")
+                  return json.loads(decoded)
+              except Exception:
+                  return None
+
+          def is_valid_gs(data):
+              if not isinstance(data, dict):
+                  return False
+              clients = data.get("client", [])
+              if not isinstance(clients, list):
+                  return False
+              for c in clients:
+                  pkg = c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+                  if pkg == "com.aistudio.quickkart.vqrmzx":
+                      oauths = c.get("oauth_client", [])
+                      has_web = any(o.get("client_type") == 3 for o in oauths)
+                      if has_web:
+                          return True
+              return False
+
+          applied = False
+          for name, val in candidates:
+              parsed = parse_gs(val)
+              if parsed and is_valid_gs(parsed):
+                  with open(target, "w", encoding="utf-8") as f:
+                      json.dump(parsed, f, indent=2)
+                  print(f"Using validated app/google-services.json from secret {name} (project: {parsed.get('project_info', {}).get('project_id')})")
+                  applied = True
+                  break
+              elif val:
+                  print(f"Warning: secret {name} was missing package com.aistudio.quickkart.vqrmzx or Web OAuth client; keeping repository app/google-services.json")
+
+          if not applied:
+              if os.path.exists(target):
+                  with open(target, "r", encoding="utf-8") as f:
+                      repo_data = json.load(f)
+                  print(f"Using repository app/google-services.json (project: {repo_data.get('project_info', {}).get('project_id')})")
+              else:
+                  raise SystemExit("ERROR: app/google-services.json not found in repo or valid secrets!")
+          PYEOF
+
+          # 2. Safely restore & verify debug.keystore with keytool so SHA-1 matches Firebase
+          KEYSTORE_OK=0
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            CLEAN_B64=$(printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\n\r `' )
+            if printf '%s' "$CLEAN_B64" | base64 --decode > /tmp/secret_debug.keystore 2>/dev/null; then
+              if keytool -list -keystore /tmp/secret_debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+                cp /tmp/secret_debug.keystore debug.keystore
+                KEYSTORE_OK=1
+                echo "Verified debug.keystore restored from DEBUG_KEYSTORE_BASE64 secret"
+              else
+                echo "Warning: DEBUG_KEYSTORE_BASE64 secret did not pass keytool check; falling back to repository debug.keystore.base64"
+              fi
+            fi
+            rm -f /tmp/secret_debug.keystore
           fi
 
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "$DEBUG_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > debug.keystore
-            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret"
-          elif [ -f "debug.keystore.base64" ]; then
-            tr -d '\n\r ' < debug.keystore.base64 | base64 --decode > debug.keystore
-            echo "Restored debug.keystore from repository debug.keystore.base64"
-          elif [ ! -f "debug.keystore" ]; then
+          if [ "$KEYSTORE_OK" -eq 0 ] && [ -f "debug.keystore.base64" ]; then
+            tr -d '\n\r ' < debug.keystore.base64 | base64 --decode > /tmp/repo_debug.keystore
+            if keytool -list -keystore /tmp/repo_debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+              cp /tmp/repo_debug.keystore debug.keystore
+              KEYSTORE_OK=1
+              echo "Verified debug.keystore restored from repository debug.keystore.base64"
+            fi
+            rm -f /tmp/repo_debug.keystore
+          fi
+
+          if [ "$KEYSTORE_OK" -eq 0 ]; then
+            echo "Generating fallback debug.keystore"
+            rm -f debug.keystore
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -75,13 +152,15 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
+
       - name: Build Debug APK
         run: |
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
           fi
 
       - name: Prepare downloadable APK file
