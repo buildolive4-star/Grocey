@@ -59,7 +59,7 @@ import com.example.ui.theme.EmeraldPrimary
 import kotlinx.coroutines.launch
 
 @Composable
-fun AuthScreen() {
+fun AuthScreen(isAdminLaunch: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isLoading by remember { mutableStateOf(false) }
@@ -75,7 +75,7 @@ fun AuthScreen() {
         isLoading = false
     }
 
-    val isAdminOnlyBuild = com.example.BuildConfig.APP_ROLE == "ADMIN"
+    val isAdminOnlyBuild = isAdminLaunch || com.example.BuildConfig.APP_ROLE == "ADMIN"
 
     Box(
         modifier = Modifier

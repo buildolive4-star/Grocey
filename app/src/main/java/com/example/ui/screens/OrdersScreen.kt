@@ -1,7 +1,8 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeliveryDining
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -34,12 +42,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.firebase.OrderDoc
 import com.example.data.firebase.ServiceBookingDoc
+import com.example.ui.components.Floating3DSticker
+import com.example.ui.components.ThreeDCard
 import com.example.ui.theme.LocalQuickKartExtras
 
 @Composable
@@ -64,12 +74,12 @@ fun OrdersScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Text(
-                text = "Live Orders & Bookings",
+                text = "Live Orders & Delivery Tracking",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                text = "Real-time status synced from QuickKart Store",
+                text = "Real-time rider updates synced from QuickKart Store",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -92,12 +102,12 @@ fun OrdersScreen(
             if (orders.isEmpty()) {
                 EmptyOrdersState(
                     title = "No grocery orders yet",
-                    subtitle = "Place an order from your cart to track live status from Confirmed to Delivered."
+                    subtitle = "Place a Cash on Delivery order from your cart to track live status & rider assignment."
                 )
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(orders, key = { it.id }) { order ->
                         UserOrderCard(order = order, onCancel = { onCancelOrder(order) })
@@ -113,7 +123,7 @@ fun OrdersScreen(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(bookings, key = { it.id }) { booking ->
                         UserBookingCard(booking = booking, onCancel = { onCancelBooking(booking) })
@@ -129,6 +139,7 @@ private fun UserOrderCard(
     order: OrderDoc,
     onCancel: () -> Unit
 ) {
+    val context = LocalContext.current
     val extras = LocalQuickKartExtras.current
     val isCancelled = order.statusStep < 0L
     val isDelivered = order.statusStep == 3L
@@ -143,13 +154,12 @@ private fun UserOrderCard(
         else -> extras.onSaffronSoft
     }
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ThreeDCard(
+        shape = RoundedCornerShape(18.dp),
+        depthDp = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -182,16 +192,160 @@ private fun UserOrderCard(
                 OrderStageTracker(currentStep = order.statusStep.toInt())
             }
 
+            // Live Delivery Partner & OTP Panel (synced from Admin Delivery Panel!)
+            if (!isCancelled && (!order.deliveryPartnerName.isNullOrBlank() || !order.deliveryOtp.isNullOrBlank())) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!order.deliveryPartnerName.isNullOrBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    Icon(
+                                        imageVector = Icons.Filled.DeliveryDining,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Delivery Partner: ${order.deliveryPartnerName}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (!order.deliveryPartnerPhone.isNullOrBlank()) {
+                                            Text(
+                                                text = "+91 ${order.deliveryPartnerPhone}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                                if (!order.deliveryPartnerPhone.isNullOrBlank()) {
+                                    Surface(
+                                        onClick = {
+                                            val dial = Intent(
+                                                Intent.ACTION_DIAL,
+                                                Uri.parse("tel:${order.deliveryPartnerPhone}")
+                                            )
+                                            context.startActivity(dial)
+                                        },
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Call,
+                                                contentDescription = "Call Delivery Partner",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = "Call",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!order.deliveryOtp.isNullOrBlank() && !isDelivered) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Password,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Share Delivery OTP on arrival:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = order.deliveryOtp,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Text(
                 text = order.itemsSummary,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = "Deliver to: ${order.addressText}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(
+                    imageVector = Icons.Filled.LocationOn,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Column {
+                    Text(
+                        text = buildString {
+                            append(order.customerName)
+                            if (!order.customerPhone.isNullOrBlank()) append(" · +91 ${order.customerPhone}")
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = buildString {
+                            append(order.addressText)
+                            if (!order.landmark.isNullOrBlank()) append(" (Near ${order.landmark})")
+                            if (!order.pincode.isNullOrBlank() && !order.addressText.contains(order.pincode)) {
+                                append(" - ${order.pincode}")
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!order.deliveryNotes.isNullOrBlank()) {
+                        Text(
+                            text = "Note: ${order.deliveryNotes}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
 
             HorizontalDivider()
 
@@ -200,12 +354,27 @@ private fun UserOrderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Total Paid: ₹${order.grandTotal}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (order.codCollected || isDelivered) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                    }
+                    Text(
+                        text = if (order.codCollected) {
+                            "COD Paid: ₹${order.grandTotal}"
+                        } else {
+                            "COD To Pay: ₹${order.grandTotal}"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 if (order.statusStep == 0L) {
                     OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(10.dp)) {
                         Text("Cancel Order")
@@ -230,7 +399,7 @@ private fun OrderStageTracker(currentStep: Int) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
-                        .size(12.dp)
+                        .size(if (reached) 14.dp else 11.dp)
                         .clip(CircleShape)
                         .background(
                             if (reached) MaterialTheme.colorScheme.primary
@@ -254,10 +423,9 @@ private fun UserBookingCard(
     booking: ServiceBookingDoc,
     onCancel: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ThreeDCard(
+        shape = RoundedCornerShape(18.dp),
+        depthDp = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -309,10 +477,10 @@ private fun EmptyOrdersState(title: String, subtitle: String) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Image(
-            painter = painterResource(R.drawable.stk_delivery_scooter),
+        Floating3DSticker(
+            drawableRes = R.drawable.stk_delivery_scooter,
             contentDescription = null,
-            modifier = Modifier.size(100.dp)
+            modifier = Modifier.size(116.dp)
         )
         Spacer(Modifier.height(14.dp))
         Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

@@ -136,13 +136,21 @@ data class OrderDoc(
     val userId: String = "",
     val customerName: String = "",
     val customerEmail: String = "",
+    val customerPhone: String? = null,
+    val landmark: String? = null,
+    val pincode: String? = null,
+    val deliveryNotes: String? = null,
+    val deliveryOtp: String? = null,
+    val deliveryPartnerName: String? = null,
+    val deliveryPartnerPhone: String? = null,
+    val codCollected: Boolean = false,
     val itemsSummary: String = "",
     val itemsCount: Long = 1L,
     val subtotal: Long = 0L,
     val discountAmount: Long = 0L,
     val deliveryFee: Long = 0L,
     val grandTotal: Long = 0L,
-    val paymentMethod: String = "UPI",
+    val paymentMethod: String = "Cash on Delivery",
     val addressText: String = "",
     val deliverySlot: String = "Express · 12-18 mins",
     val statusStep: Long = 0L,
@@ -156,13 +164,19 @@ data class OrderDoc(
         put("userId", userId)
         put("customerName", customerName.trim().take(100).ifBlank { "Customer" })
         put("customerEmail", customerEmail.trim().take(160))
+        customerPhone?.trim()?.take(20)?.takeIf { it.isNotEmpty() }?.let { put("customerPhone", it) }
+        landmark?.trim()?.take(140)?.takeIf { it.isNotEmpty() }?.let { put("landmark", it) }
+        pincode?.trim()?.take(16)?.takeIf { it.isNotEmpty() }?.let { put("pincode", it) }
+        deliveryNotes?.trim()?.take(240)?.takeIf { it.isNotEmpty() }?.let { put("deliveryNotes", it) }
+        deliveryOtp?.trim()?.take(8)?.takeIf { it.isNotEmpty() }?.let { put("deliveryOtp", it) }
+        put("codCollected", false)
         put("itemsSummary", itemsSummary.trim().take(1000).ifBlank { "Grocery Order" })
         put("itemsCount", itemsCount.coerceIn(1L, 200L))
         put("subtotal", subtotal.coerceIn(0L, 500000L))
         put("discountAmount", discountAmount.coerceIn(0L, 500000L))
         put("deliveryFee", deliveryFee.coerceIn(0L, 10000L))
         put("grandTotal", grandTotal.coerceIn(0L, 500000L))
-        val safePayment = if (paymentMethod in listOf("UPI", "Cash on Delivery", "Card")) paymentMethod else "UPI"
+        val safePayment = if (paymentMethod in listOf("UPI", "Cash on Delivery", "Card")) paymentMethod else "Cash on Delivery"
         put("paymentMethod", safePayment)
         put("addressText", addressText.trim().take(300).ifBlank { "Default Delivery Address" })
         put("deliverySlot", deliverySlot.trim().take(80).ifBlank { "Express · 12-18 mins" })
@@ -214,22 +228,28 @@ data class ServiceBookingDoc(
 data class AddressDoc(
     @DocumentId val id: String = "",
     val label: String = "Home",
+    val recipientName: String? = null,
+    val phoneNumber: String? = null,
     val addressLine: String = "",
     val landmark: String = "",
     val pincode: String = "",
+    val deliveryNotes: String? = null,
     val selected: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
-    fun toCreateMap(): Map<String, Any> = mapOf(
-        "label" to label.trim().take(40).ifBlank { "Home" },
-        "addressLine" to addressLine.trim().take(240),
-        "landmark" to landmark.trim().take(120),
-        "pincode" to pincode.trim().take(16).ifBlank { "110001" },
-        "selected" to selected,
-        "createdAt" to FieldValue.serverTimestamp(),
-        "updatedAt" to FieldValue.serverTimestamp()
-    )
+    fun toCreateMap(): Map<String, Any> = buildMap {
+        put("label", label.trim().take(40).ifBlank { "Home" })
+        recipientName?.trim()?.take(100)?.takeIf { it.isNotEmpty() }?.let { put("recipientName", it) }
+        phoneNumber?.trim()?.take(20)?.takeIf { it.isNotEmpty() }?.let { put("phoneNumber", it) }
+        put("addressLine", addressLine.trim().take(240))
+        put("landmark", landmark.trim().take(120))
+        put("pincode", pincode.trim().take(16).ifBlank { "110001" })
+        deliveryNotes?.trim()?.take(200)?.takeIf { it.isNotEmpty() }?.let { put("deliveryNotes", it) }
+        put("selected", selected)
+        put("createdAt", FieldValue.serverTimestamp())
+        put("updatedAt", FieldValue.serverTimestamp())
+    }
 }
 
 @Keep

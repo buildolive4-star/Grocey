@@ -104,6 +104,10 @@ service cloud.firestore {
         isValidTimestamp(data.updatedAt);
     }
 
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
     function isValidOrder(data) {
       return data.keys().hasAll([
           'orderCode', 'userId', 'customerName', 'customerEmail',
@@ -113,6 +117,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'orderCode', 'userId', 'customerName', 'customerEmail',
+          'customerPhone', 'landmark', 'pincode', 'deliveryNotes',
+          'deliveryOtp', 'deliveryPartnerName', 'deliveryPartnerPhone', 'codCollected',
           'itemsSummary', 'itemsCount', 'subtotal', 'discountAmount',
           'deliveryFee', 'grandTotal', 'paymentMethod', 'addressText',
           'deliverySlot', 'statusStep', 'statusLabel', 'couponCode',
@@ -122,6 +128,14 @@ service cloud.firestore {
         isNonEmptyString(data.userId, 128) &&
         isNonEmptyString(data.customerName, 100) &&
         data.customerEmail is string && data.customerEmail.size() <= 160 &&
+        isOptionalString(data, 'customerPhone', 20) &&
+        isOptionalString(data, 'landmark', 140) &&
+        isOptionalString(data, 'pincode', 16) &&
+        isOptionalString(data, 'deliveryNotes', 240) &&
+        isOptionalString(data, 'deliveryOtp', 8) &&
+        isOptionalString(data, 'deliveryPartnerName', 80) &&
+        isOptionalString(data, 'deliveryPartnerPhone', 20) &&
+        isOptionalBool(data, 'codCollected') &&
         isNonEmptyString(data.itemsSummary, 1000) &&
         data.itemsCount is int && data.itemsCount >= 1 && data.itemsCount <= 200 &&
         data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 500000 &&
@@ -177,11 +191,17 @@ service cloud.firestore {
 
     function isValidAddress(data) {
       return data.keys().hasAll(['label', 'addressLine', 'landmark', 'pincode', 'selected', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['label', 'addressLine', 'landmark', 'pincode', 'selected', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'label', 'recipientName', 'phoneNumber', 'addressLine', 'landmark',
+          'pincode', 'deliveryNotes', 'selected', 'createdAt', 'updatedAt'
+        ]) &&
         isNonEmptyString(data.label, 40) &&
+        isOptionalString(data, 'recipientName', 100) &&
+        isOptionalString(data, 'phoneNumber', 20) &&
         isNonEmptyString(data.addressLine, 240) &&
         data.landmark is string && data.landmark.size() <= 120 &&
         isNonEmptyString(data.pincode, 16) &&
+        isOptionalString(data, 'deliveryNotes', 200) &&
         data.selected is bool &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -246,10 +266,14 @@ service cloud.firestore {
         incoming().userId == existing().userId &&
         incoming().orderCode == existing().orderCode &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['statusStep', 'statusLabel', 'updatedAt']) &&
         (
-          isAdmin() ||
+          (isAdmin() &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'statusStep', 'statusLabel', 'deliveryPartnerName',
+             'deliveryPartnerPhone', 'codCollected', 'deliveryNotes', 'updatedAt'
+           ])) ||
           (existing().userId == request.auth.uid && existing().statusStep == 0 &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['statusStep', 'statusLabel', 'updatedAt']) &&
            incoming().statusStep == -1 && incoming().statusLabel == 'Cancelled')
         );
       allow delete: if isAdmin() && isValidId(orderId);

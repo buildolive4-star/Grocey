@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -34,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -93,27 +95,35 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun QuickKartRoot() {
+internal fun QuickKartRoot(launchAdminDirectly: Boolean = false) {
     val auth = remember { FirebaseAuth.getInstance() }
     val currentUser by remember { auth.authStateFlow() }
         .collectAsStateWithLifecycle(initialValue = auth.currentUser)
 
     if (currentUser == null) {
-        AuthScreen()
+        AuthScreen(isAdminLaunch = launchAdminDirectly)
     } else {
         key(currentUser!!.uid) {
-            AuthenticatedQuickKartApp(user = currentUser!!)
+            AuthenticatedQuickKartApp(
+                user = currentUser!!,
+                launchAdminDirectly = launchAdminDirectly
+            )
         }
     }
 }
 
 @Composable
-private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
+private fun AuthenticatedQuickKartApp(
+    user: FirebaseUser,
+    launchAdminDirectly: Boolean
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val appRole = BuildConfig.APP_ROLE
     val isUserOnlyBuild = appRole == "USER"
     val isAdminOnlyBuild = appRole == "ADMIN"
+    val isAdminWindow = isAdminOnlyBuild || launchAdminDirectly
+    val canSwitchBetweenTasks = appRole == "BOTH"
 
     val repository = remember(context.applicationContext) {
         QuickKartFirestoreRepository.create(context.applicationContext)
@@ -163,8 +173,8 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
         }
     }
 
-    // Standalone Admin APK: gate strictly on verified admin account
-    if (isAdminOnlyBuild) {
+    // Dedicated Admin window (AdminActivity icon or standalone Admin APK): gate strictly on verified admin
+    if (isAdminWindow) {
         if (!isAdmin) {
             Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
                 Column(
@@ -202,6 +212,22 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
                     ) {
                         Text("Switch Google Account", fontWeight = FontWeight.Bold)
                     }
+                    if (canSwitchBetweenTasks) {
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, MainActivity::class.java).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text("Open QuickKart User App", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
             return
@@ -216,10 +242,18 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
             serviceBookings = adminBookings,
             coupons = adminCoupons,
             isBusy = isBusy,
-            canSwitchToUserMode = false,
+            canSwitchToUserMode = canSwitchBetweenTasks,
             snackbarHostState = snackbarHostState,
             onSelectTab = vm::selectAdminTab,
-            onSwitchToUserMode = {},
+            onSwitchToUserMode = {
+                if (canSwitchBetweenTasks) {
+                    context.startActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    )
+                }
+            },
             onSignOut = { scope.launch { GoogleAuthManager.signOut(context) } },
             onSeedCatalog = vm::adminSeedCatalog,
             onSaveProduct = vm::adminSaveProduct,
@@ -227,6 +261,8 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
             onAdjustStock = vm::adminAdjustStock,
             onDeleteProduct = vm::adminDeleteProduct,
             onUpdateOrderStatus = vm::adminUpdateOrderStatus,
+            onAssignDeliveryPartner = vm::adminAssignDeliveryPartner,
+            onMarkCodDelivered = vm::adminMarkCodDelivered,
             onUpdateServiceStatus = vm::adminUpdateServiceStatus,
             onSaveCoupon = vm::adminSaveCoupon,
             onToggleCoupon = vm::adminToggleCoupon,
@@ -235,7 +271,7 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
         return
     }
 
-    // Combined mode (AI Studio preview): allow verified admins to switch into Admin Panel
+    // Fallback in-window admin panel if switched via state inside MainActivity
     if (!isUserOnlyBuild && panelMode == AppPanelMode.ADMIN && isAdmin) {
         AdminPanelScreen(
             adminEmail = vm.userEmail,
@@ -257,6 +293,8 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
             onAdjustStock = vm::adminAdjustStock,
             onDeleteProduct = vm::adminDeleteProduct,
             onUpdateOrderStatus = vm::adminUpdateOrderStatus,
+            onAssignDeliveryPartner = vm::adminAssignDeliveryPartner,
+            onMarkCodDelivered = vm::adminMarkCodDelivered,
             onUpdateServiceStatus = vm::adminUpdateServiceStatus,
             onSaveCoupon = vm::adminSaveCoupon,
             onToggleCoupon = vm::adminToggleCoupon,
@@ -266,6 +304,17 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
     }
 
     val showAdminShortcuts = !isUserOnlyBuild && isAdmin
+    val openAdminWindow: () -> Unit = {
+        if (canSwitchBetweenTasks) {
+            context.startActivity(
+                Intent(context, AdminActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        } else {
+            vm.switchPanelMode(AppPanelMode.ADMIN)
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -377,7 +426,7 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
                         onDecrementProduct = vm::decrementProduct,
                         onToggleWishlist = vm::toggleWishlist,
                         onServiceClick = { bookingService = it },
-                        onOpenAdminPanel = { vm.switchPanelMode(AppPanelMode.ADMIN) },
+                        onOpenAdminPanel = openAdminWindow,
                         onQuickSeedCatalog = vm::adminSeedCatalog
                     )
                     UserTab.CATEGORIES -> CategoriesScreen(
@@ -401,13 +450,14 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
                         cartSummary = cartSummary,
                         coupons = coupons,
                         selectedAddress = selectedAddress,
+                        defaultCustomerName = vm.displayName,
                         isBusy = isBusy,
                         onUpdateQuantity = vm::updateCartItemQty,
                         onApplyCoupon = vm::applyCoupon,
                         onRemoveCoupon = vm::removeCoupon,
                         onOpenAddressSheet = { showAddressSheet = true },
-                        onPlaceOrder = { pay, slot ->
-                            vm.placeOrder(pay, slot) {}
+                        onPlaceOrder = { checkoutData ->
+                            vm.placeOrder(checkoutData) {}
                         },
                         onStartShopping = { vm.selectUserTab(UserTab.HOME) }
                     )
@@ -420,7 +470,7 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
                         addressesCount = addresses.size,
                         onOpenAddresses = { showAddressSheet = true },
                         onOpenOrders = { vm.selectUserTab(UserTab.ORDERS) },
-                        onOpenAdminPanel = { vm.switchPanelMode(AppPanelMode.ADMIN) },
+                        onOpenAdminPanel = openAdminWindow,
                         onSignOut = {
                             scope.launch {
                                 GoogleAuthManager.signOut(context)

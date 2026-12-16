@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,7 +37,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -62,6 +63,10 @@ import com.example.data.firebase.ProductDoc
 import com.example.data.model.HomeService
 import com.example.data.model.ProductCategory
 import com.example.ui.components.CrispProductCard
+import com.example.ui.components.Floating3DSticker
+import com.example.ui.components.ShimmerGlassOverlay
+import com.example.ui.components.ThreeDCard
+import com.example.ui.components.rememberPulseScale
 import com.example.ui.theme.AdminIndigo
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.EmeraldPrimary
@@ -96,151 +101,199 @@ fun HomeScreen(
         if (pop.isNotEmpty()) pop else products.take(10)
     }
     val shopCategories = remember { ProductCategory.entries.filter { it != ProductCategory.ALL } }
+    val pulseScale = rememberPulseScale(minScale = 0.96f, maxScale = 1.04f, durationMs = 1400)
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // 1. Crisp Blinkit-Style Top Header + Search Bar
+        // 1. 3D Layered Top Header with Curved Depth Rim + Floating Search Capsule
         item(key = "top_header", contentType = "header") {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(EmeraldDeep, EmeraldPrimary)
-                        )
-                    )
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .clip(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
+                    .background(Color(0xFF043B1B))
+                    .padding(bottom = 5.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(onClick = onOpenAddressSheet)
-                            .padding(vertical = 4.dp)
-                            .testTag("address_selector_button"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.LocationOn,
-                                contentDescription = "Delivery Location",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "DELIVERY IN 12 MINS",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.6.sp
-                                    ),
-                                    color = Color(0xFFFFE066)
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = selectedAddress?.let { "${it.label} · ${it.addressLine}" }
-                                        ?: "Select delivery address",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                Icon(
-                                    imageVector = Icons.Filled.ExpandMore,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    if (isAdmin) {
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            onClick = onOpenAdminPanel,
-                            color = AdminIndigo,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                            modifier = Modifier.testTag("home_admin_switch_btn")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AdminPanelSettings,
-                                    contentDescription = "Open Admin Panel",
-                                    tint = Color(0xFF60A5FA),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = "Admin",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // Clean elevated search bar
-                Surface(
-                    onClick = onOpenSearch,
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 2.dp,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("home_search_bar")
+                        .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(EmeraldDeep, EmeraldPrimary, Color(0xFF159947))
+                            )
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = "Search",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Search onions, milk, biryani, pizza, fruits…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenAddressSheet)
+                                .padding(vertical = 4.dp)
+                                .testTag("address_selector_button"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = Color.White.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.LocationOn,
+                                        contentDescription = "Delivery Location",
+                                        tint = Color(0xFFFFE066),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        color = Color(0xFFFFD54F),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = pulseScale
+                                            scaleY = pulseScale
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Bolt,
+                                                contentDescription = null,
+                                                tint = Color(0xFF1A1A1A),
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                            Text(
+                                                text = "12 MIN EXPRESS",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    letterSpacing = 0.5.sp
+                                                ),
+                                                color = Color(0xFF1A1A1A)
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(3.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = selectedAddress?.let { "${it.label} · ${it.addressLine}" }
+                                            ?: "Add your delivery address",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Filled.ExpandMore,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (isAdmin) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(Color(0xFF090E1A))
+                                    .padding(bottom = 3.dp)
+                            ) {
+                                Surface(
+                                    onClick = onOpenAdminPanel,
+                                    color = AdminIndigo,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                    modifier = Modifier.testTag("home_admin_switch_btn")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.AdminPanelSettings,
+                                            contentDescription = "Open Admin Panel",
+                                            tint = Color(0xFF60A5FA),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = "Admin",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // 3D Recessed Search Bar with Bottom Depth Lip
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF054B22))
+                            .padding(bottom = 3.dp)
+                    ) {
+                        Surface(
+                            onClick = onOpenSearch,
+                            shape = RoundedCornerShape(15.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("home_search_bar")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = "Search",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = "Search onions, milk, biryani, pizza, fruits…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -249,22 +302,21 @@ fun HomeScreen(
         // 2. Empty Store Bootstrap Card (only if Firestore catalog hasn't been seeded yet)
         if (products.isEmpty()) {
             item(key = "empty_catalog_banner", contentType = "empty_banner") {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ThreeDCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.stk_fresh_basket),
+                        Floating3DSticker(
+                            drawableRes = R.drawable.stk_fresh_basket,
                             contentDescription = null,
-                            modifier = Modifier.size(84.dp)
+                            modifier = Modifier.size(92.dp)
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
@@ -275,7 +327,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (isAdmin) {
-                                "Your Firebase database (quick-kart-c2a67) is connected! Tap below to publish 26 groceries & 3 promo coupons live instantly."
+                                "Your Firebase database is connected! Tap below to publish 26 groceries & 3 promo coupons live instantly."
                             } else {
                                 "Our store manager is stocking today's fresh harvest. Check back in a moment!"
                             },
@@ -310,76 +362,149 @@ fun HomeScreen(
             }
         }
 
-        // 3. Clean Editorial Promo Hero Banner
+        // 3. 3D Floating Perspective Hero Stage with Shimmer Glass & Levitating 3D Stickers
         item(key = "hero_promo", contentType = "hero") {
-            Box(
+            ThreeDCard(
+                onClick = { onOpenCategory(ProductCategory.VEGETABLES) },
+                shape = RoundedCornerShape(24.dp),
+                surfaceColor = Color(0xFF064E29),
+                ledgeColor = Color(0xFF032D17),
+                borderColor = Color(0xFF34D399).copy(alpha = 0.45f),
+                depthDp = 7.dp,
+                tiltDegrees = 4f,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .height(152.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable { onOpenCategory(ProductCategory.VEGETABLES) }
             ) {
-                Image(
-                    painter = painterResource(R.drawable.img_hero_groceries_1797396418435),
-                    contentDescription = "Fresh organic groceries banner",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
-                )
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xE0063B10),
-                                    Color(0x99063B10),
-                                    Color.Transparent
+                        .fillMaxWidth()
+                        .height(178.dp)
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.img_hero_groceries_1797396418435),
+                        contentDescription = "Fresh organic groceries banner",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xF0053B1D),
+                                        Color(0xCC065F2D),
+                                        Color(0x55064E29)
+                                    )
                                 )
                             )
-                        )
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(18.dp)
-                        .fillMaxWidth(0.68f)
-                ) {
-                    Surface(
-                        color = Color(0xFFFFD54F),
-                        shape = RoundedCornerShape(6.dp)
+                    )
+                    // Subtle animated glass sheen across the 3D hero card
+                    ShimmerGlassOverlay(
+                        modifier = Modifier.matchParentSize(),
+                        shimmerAlpha = 0.14f,
+                        durationMs = 3600
+                    )
+
+                    // Floating 3D Basket Sticker on right with live 3D sway
+                    Floating3DSticker(
+                        drawableRes = R.drawable.stk_fresh_basket,
+                        contentDescription = "3D fresh grocery basket",
+                        floatAmplitudeDp = 6f,
+                        swayDegrees = 8f,
+                        durationMs = 2500,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 10.dp)
+                            .size(112.dp)
+                    )
+
+                    // Floating Mini 3D Delivery Scooter Badge
+                    Floating3DSticker(
+                        drawableRes = R.drawable.stk_15min_courier,
+                        contentDescription = null,
+                        floatAmplitudeDp = 4f,
+                        swayDegrees = 6f,
+                        durationMs = 2100,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 92.dp, bottom = 8.dp)
+                            .size(46.dp)
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(18.dp)
+                            .fillMaxWidth(0.64f)
                     ) {
+                        Surface(
+                            color = Color(0xFFFFD54F),
+                            shadowElevation = 3.dp,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "CASH ON DELIVERY · 12 MINS",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black
+                                ),
+                                color = Color(0xFF1A1A1A),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "100% FARM FRESH",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = Color(0xFF1A1A1A),
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            text = "Farm-Fresh 3D Superstore",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
                         )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = coupons.firstOrNull()?.let { "Use ${it.code} · ${it.title}" }
+                                ?: "Zero delivery fee above ₹199",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.92f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            color = Color.White,
+                            shadowElevation = 4.dp,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Shop Now",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = EmeraldDeep
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = EmeraldDeep,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Fresh Groceries in 12 Mins",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = coupons.firstOrNull()?.let { "Use ${it.code} · ${it.title}" }
-                            ?: "Zero delivery fee on orders above ₹199",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
 
-        // 4. Shop by Category Strip
+        // 4. 3D Tactile Category Cubes
         item(key = "category_header", contentType = "section_header") {
             SectionHeaderRow(
                 title = "Shop by Category",
+                badgeText = "3D AISLES",
                 actionLabel = "See All",
                 onAction = { onOpenCategory(ProductCategory.ALL) }
             )
@@ -388,10 +513,10 @@ fun HomeScreen(
         item(key = "category_strip", contentType = "category_strip") {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(shopCategories, key = { it.name }) { cat ->
-                    CategoryQuickChip(
+                    Category3DCube(
                         category = cat,
                         onClick = { onOpenCategory(cat) }
                     )
@@ -399,41 +524,47 @@ fun HomeScreen(
             }
         }
 
-        // 5. Active Coupon Banner Strip
+        // 5. 3D Floating Coupon Tickets
         if (coupons.isNotEmpty()) {
             item(key = "coupons_strip", contentType = "coupons") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(coupons, key = { it.id }) { coupon ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = extras.saffronSoft,
-                            border = BorderStroke(1.dp, extras.saffron.copy(alpha = 0.35f))
+                        ThreeDCard(
+                            shape = RoundedCornerShape(16.dp),
+                            surfaceColor = extras.saffronSoft,
+                            ledgeColor = extras.saffron.copy(alpha = 0.4f),
+                            borderColor = extras.saffron.copy(alpha = 0.45f),
+                            depthDp = 4.dp,
+                            modifier = Modifier.width(240.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.LocalOffer,
+                                Image(
+                                    painter = painterResource(R.drawable.stk_coupon_discount),
                                     contentDescription = null,
-                                    tint = extras.saffron,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(34.dp)
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(
                                         text = "${coupon.code} · ${coupon.title}",
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = extras.onSaffronSoft
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = extras.onSaffronSoft,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = coupon.description,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = extras.onSaffronSoft.copy(alpha = 0.8f)
+                                        color = extras.onSaffronSoft.copy(alpha = 0.85f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -443,7 +574,7 @@ fun HomeScreen(
             }
         }
 
-        // 6. Lightning Deals Horizontal Row
+        // 6. Lightning Deals 3D Showcase Row
         if (flashDeals.isNotEmpty()) {
             item(key = "flash_header", contentType = "section_header") {
                 SectionHeaderRow(
@@ -467,18 +598,19 @@ fun HomeScreen(
                             onIncrement = { onIncrementProduct(prod) },
                             onDecrement = { onDecrementProduct(prod) },
                             onToggleWishlist = { onToggleWishlist(prod.id) },
-                            modifier = Modifier.width(164.dp)
+                            modifier = Modifier.width(168.dp)
                         )
                     }
                 }
             }
         }
 
-        // 7. Popular Bestsellers 2-Column Grid (chunked pairs inside LazyColumn for ultra-smooth scroll)
+        // 7. Popular Bestsellers 2-Column 3D Grid
         if (popularItems.isNotEmpty()) {
             item(key = "popular_header", contentType = "section_header") {
                 SectionHeaderRow(
                     title = "Daily Bestsellers",
+                    badgeText = "TOP RATED",
                     actionLabel = "All Items",
                     onAction = { onOpenCategory(ProductCategory.ALL) }
                 )
@@ -514,7 +646,7 @@ fun HomeScreen(
             }
         }
 
-        // 8. Verified Doorstep Services
+        // 8. Verified 3D Doorstep Services
         item(key = "services_header", contentType = "section_header") {
             SectionHeaderRow(
                 title = "Doorstep Services",
@@ -537,7 +669,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 pair.forEach { svc ->
-                    HomeServiceCompactCard(
+                    HomeService3DCard(
                         service = svc,
                         onClick = { onServiceClick(svc) },
                         modifier = Modifier.weight(1f)
@@ -572,14 +704,14 @@ private fun SectionHeaderRow(
             )
             if (badgeText != null) {
                 Surface(
-                    color = extras.coralBadge.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(6.dp)
+                    color = extras.coralBadge.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(7.dp)
                 ) {
                     Text(
                         text = badgeText,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold),
                         color = extras.coralBadge,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -611,7 +743,7 @@ private fun SectionHeaderRow(
 }
 
 @Composable
-private fun CategoryQuickChip(
+private fun Category3DCube(
     category: ProductCategory,
     onClick: () -> Unit
 ) {
@@ -625,30 +757,66 @@ private fun CategoryQuickChip(
         ProductCategory.BEVERAGES -> R.drawable.stk_15min_courier
         else -> R.drawable.stk_secure_payment
     }
-    Surface(
+    val tintBg = when (category) {
+        ProductCategory.VEGETABLES -> Color(0xFFECFDF5)
+        ProductCategory.FRUITS -> Color(0xFFFFF7ED)
+        ProductCategory.DAIRY -> Color(0xFFEFF6FF)
+        ProductCategory.GROCERY -> Color(0xFFFEFCE8)
+        ProductCategory.FOOD_ZONE -> Color(0xFFFEF2F2)
+        ProductCategory.BAKERY -> Color(0xFFFDF4FF)
+        ProductCategory.BEVERAGES -> Color(0xFFECFEFF)
+        else -> Color(0xFFF3F4F6)
+    }
+    val ledgeTint = when (category) {
+        ProductCategory.VEGETABLES -> Color(0xFFA7F3D0)
+        ProductCategory.FRUITS -> Color(0xFFFED7AA)
+        ProductCategory.DAIRY -> Color(0xFFBFDBFE)
+        ProductCategory.GROCERY -> Color(0xFFFDE68A)
+        ProductCategory.FOOD_ZONE -> Color(0xFFFECACA)
+        ProductCategory.BAKERY -> Color(0xFFF5D0FE)
+        ProductCategory.BEVERAGES -> Color(0xFFA5F3FC)
+        else -> Color(0xFFD1D5DB)
+    }
+
+    ThreeDCard(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(18.dp),
+        surfaceColor = tintBg,
+        ledgeColor = ledgeTint,
+        borderColor = ledgeTint,
+        depthDp = 4.dp,
+        tiltDegrees = 7f,
         modifier = Modifier
-            .width(86.dp)
+            .width(92.dp)
             .testTag("cat_chip_${category.name}")
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(iconRes),
-                contentDescription = category.title,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(42.dp)
-            )
-            Spacer(Modifier.height(6.dp))
+            Box(contentAlignment = Alignment.BottomCenter) {
+                Box(
+                    modifier = Modifier
+                        .offset(y = 2.dp)
+                        .width(38.dp)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.12f))
+                )
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = category.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+            Spacer(Modifier.height(7.dp))
             Text(
                 text = category.shortTitle,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -658,7 +826,7 @@ private fun CategoryQuickChip(
 }
 
 @Composable
-private fun HomeServiceCompactCard(
+private fun HomeService3DCard(
     service: HomeService,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -670,11 +838,13 @@ private fun HomeServiceCompactCard(
         "svc_mobile" -> Icons.Filled.PhoneAndroid
         else -> Icons.Filled.Build
     }
-    Surface(
+    ThreeDCard(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(18.dp),
+        surfaceColor = MaterialTheme.colorScheme.surface,
+        ledgeColor = MaterialTheme.colorScheme.outlineVariant,
+        depthDp = 4.dp,
+        tiltDegrees = 5f,
         modifier = modifier.testTag("service_card_${service.id}")
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -683,19 +853,20 @@ private fun HomeServiceCompactCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.size(42.dp)
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -742,6 +913,7 @@ private fun HomeServiceCompactCard(
                 )
                 Surface(
                     color = MaterialTheme.colorScheme.primary,
+                    shadowElevation = 2.dp,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(

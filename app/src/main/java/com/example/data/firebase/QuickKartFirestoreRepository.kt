@@ -506,6 +506,34 @@ class QuickKartFirestoreRepository(
         }
     }
 
+    suspend fun updateOrderDelivery(
+        orderId: String,
+        partnerName: String? = null,
+        partnerPhone: String? = null,
+        statusStep: Long? = null,
+        statusLabel: String? = null,
+        codCollected: Boolean? = null
+    ): Result<Unit> {
+        val path = "orders/$orderId"
+        return try {
+            val updates = buildMap<String, Any> {
+                partnerName?.trim()?.take(80)?.takeIf { it.isNotEmpty() }?.let { put("deliveryPartnerName", it) }
+                partnerPhone?.trim()?.take(20)?.takeIf { it.isNotEmpty() }?.let { put("deliveryPartnerPhone", it) }
+                if (statusStep != null) put("statusStep", statusStep)
+                if (!statusLabel.isNullOrBlank()) put("statusLabel", statusLabel)
+                if (codCollected != null) put("codCollected", codCollected)
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+            db.collection("orders").document(orderId).update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     // --- SERVICE BOOKINGS (USER & ADMIN LIVE SYNC) ---
 
     fun observeUserServiceBookings(uid: String): Flow<List<ServiceBookingDoc>> =

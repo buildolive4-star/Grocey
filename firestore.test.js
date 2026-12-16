@@ -229,27 +229,43 @@ test("Orders: owner creates & views own orders; admin manages all statuses; cros
     bobDb.doc("orders/ord_1").update({ statusStep: -1, statusLabel: "Cancelled", updatedAt: pastDate(1000) })
   );
 
-  // Admin advances order status cleanly; cannot tamper grandTotal
+  // Admin advances order status, assigns delivery partner, and marks COD collected; cannot tamper grandTotal
   await assertSucceeds(
     adminDb.doc("orders/ord_1").update({
-      statusStep: 1,
-      statusLabel: "Packing",
+      statusStep: 2,
+      statusLabel: "On the Way",
+      deliveryPartnerName: "Ravi Kumar",
+      deliveryPartnerPhone: "9876543210",
       updatedAt: pastDate(1000),
+    })
+  );
+  await assertSucceeds(
+    adminDb.doc("orders/ord_1").update({
+      statusStep: 3,
+      statusLabel: "Delivered",
+      codCollected: true,
+      updatedAt: pastDate(800),
     })
   );
   await assertFails(
     adminDb.doc("orders/ord_1").update({
       grandTotal: 1,
-      updatedAt: pastDate(1000),
+      updatedAt: pastDate(700),
     })
   );
 
-  // Customer cannot cancel once order moved past Confirmed (statusStep == 1)
+  // Customer cannot cancel once order moved past Confirmed or forge deliveryPartnerName
   await assertFails(
     aliceDb.doc("orders/ord_1").update({
       statusStep: -1,
       statusLabel: "Cancelled",
       updatedAt: pastDate(500),
+    })
+  );
+  await assertFails(
+    aliceDb.doc("orders/ord_1").update({
+      deliveryPartnerName: "Spoof Rider",
+      updatedAt: pastDate(400),
     })
   );
 });

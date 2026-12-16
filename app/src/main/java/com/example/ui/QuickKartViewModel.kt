@@ -38,7 +38,18 @@ import kotlin.random.Random
 
 enum class AppPanelMode { USER, ADMIN }
 enum class UserTab { HOME, CATEGORIES, ORDERS, CART, ACCOUNT }
-enum class AdminTab { DASHBOARD, ORDERS, CATALOG, SERVICES }
+enum class AdminTab { DASHBOARD, ORDERS, DELIVERY, CATALOG, SERVICES }
+
+@Immutable
+data class CheckoutDeliveryData(
+    val fullName: String,
+    val phoneNumber: String,
+    val fullAddress: String,
+    val landmark: String,
+    val pincode: String,
+    val deliveryNotes: String,
+    val deliverySlot: String
+)
 
 @Immutable
 data class CartSummary(
@@ -389,25 +400,56 @@ class QuickKartViewModel(
         }
     }
 
-    fun placeOrder(paymentMethod: String, deliverySlot: String, onSuccess: (String) -> Unit) {
+    fun placeOrder(data: CheckoutDeliveryData, onSuccess: (String) -> Unit) {
         val summary = cartSummary.value
         if (summary.items.isEmpty()) {
             _snackbarMessage.value = "Your cart is empty"
             return
         }
-        val addrText = selectedAddress.value?.let {
-            "${it.label}: ${it.addressLine}, ${it.pincode}"
-        } ?: "Home: Default Address"
+        val cleanName = data.fullName.trim()
+        val cleanPhone = data.phoneNumber.filter { it.isDigit() }
+        val cleanAddress = data.fullAddress.trim()
+        val cleanLandmark = data.landmark.trim()
+        val cleanPincode = data.pincode.filter { it.isDigit() }
+        val cleanNotes = data.deliveryNotes.trim()
+
+        if (cleanName.length < 2) {
+            _snackbarMessage.value = "Please enter your full name before placing the order"
+            return
+        }
+        if (cleanPhone.length != 10) {
+            _snackbarMessage.value = "Please enter a valid 10-digit mobile number"
+            return
+        }
+        if (cleanAddress.length < 8) {
+            _snackbarMessage.value = "Please enter your complete house / street address"
+            return
+        }
+        if (cleanLandmark.length < 3) {
+            _snackbarMessage.value = "Please enter a nearby landmark for fast delivery"
+            return
+        }
+        if (cleanPincode.length != 6) {
+            _snackbarMessage.value = "Please enter a valid 6-digit pincode"
+            return
+        }
 
         val itemsText = summary.items.joinToString(", ") {
             "${it.productName} (${it.unitLabel}) ×${it.quantity}"
         }
         val orderCode = "QK-${Random.nextInt(1000, 9999)}"
+        val deliveryOtp = Random.nextInt(1000, 9999).toString()
         val order = OrderDoc(
             orderCode = orderCode,
             userId = uid,
-            customerName = displayName,
+            customerName = cleanName,
             customerEmail = userEmail,
+            customerPhone = cleanPhone,
+            landmark = cleanLandmark,
+            pincode = cleanPincode,
+            deliveryNotes = cleanNotes.ifBlank { null },
+            deliveryOtp = deliveryOtp,
+            codCollected = false,
             itemsSummary = itemsText,
             itemsCount = summary.totalItemCount.toLong(),
             subtotal = summary.itemSubtotal.toLong(),
@@ -415,8 +457,8 @@ class QuickKartViewModel(
             deliveryFee = (summary.deliveryFee + summary.handlingFee).toLong(),
             grandTotal = summary.grandTotal.toLong(),
             paymentMethod = "Cash on Delivery",
-            addressText = addrText,
-            deliverySlot = deliverySlot,
+            addressText = cleanAddress,
+            deliverySlot = data.deliverySlot,
             statusStep = 0L,
             statusLabel = "Confirmed",
             couponCode = summary.appliedCoupon?.code
@@ -424,10 +466,34 @@ class QuickKartViewModel(
 
         viewModelScope.launch {
             _isBusy.value = true
+            // Save verified customer delivery details for quick reuse next time
+            val currentAddr = selectedAddress.value
+            val needsSaveAddr = currentAddr == null ||
+                currentAddr.recipientName != cleanName ||
+                currentAddr.phoneNumber != cleanPhone ||
+                currentAddr.addressLine != cleanAddress ||
+                currentAddr.landmark != cleanLandmark ||
+                currentAddr.pincode != cleanPincode
+            if (needsSaveAddr) {
+                repository.addAddress(
+                    uid,
+                    AddressDoc(
+                        label = currentAddr?.label?.ifBlank { "Home" } ?: "Home",
+                        recipientName = cleanName,
+                        phoneNumber = cleanPhone,
+                        addressLine = cleanAddress,
+                        landmark = cleanLandmark,
+                        pincode = cleanPincode,
+                        deliveryNotes = cleanNotes.ifBlank { null },
+                        selected = true
+                    )
+                )
+            }
+
             repository.placeOrder(order)
                 .onSuccess { code ->
                     _appliedCouponCode.value = null
-                    _snackbarMessage.value = "Order $code placed! Live tracking active."
+                    _snackbarMessage.value = "COD Order $code placed! Delivery OTP: $deliveryOtp"
                     onSuccess(code)
                     _currentTab.value = UserTab.ORDERS
                 }
@@ -554,6 +620,56 @@ class QuickKartViewModel(
             repository.updateOrderStatus(order.id, step, label)
                 .onSuccess { _snackbarMessage.value = "Order ${order.orderCode} → $label" }
                 .onFailure { _snackbarMessage.value = "Failed to update order status" }
+        }
+    }
+
+    fun adminAssignDeliveryPartner(
+        order: OrderDoc,
+        partnerName: String,
+        partnerPhone: String,
+        markOutForDelivery: Boolean
+    ) {
+        if (!_isAdmin.value) return
+        val cleanName = partnerName.trim()
+        val cleanPhone = partnerPhone.filter { it.isDigit() }
+        if (cleanName.length < 2 || cleanPhone.length < 10) {
+            _snackbarMessage.value = "Enter valid rider name and 10-digit mobile number"
+            return
+        }
+        viewModelScope.launch {
+            val nextStep = if (markOutForDelivery) 2L else order.statusStep.coerceAtLeast(1L)
+            val nextLabel = when (nextStep) {
+                2L -> "On the Way"
+                1L -> "Packing"
+                else -> order.statusLabel
+            }
+            repository.updateOrderDelivery(
+                orderId = order.id,
+                partnerName = cleanName,
+                partnerPhone = cleanPhone,
+                statusStep = nextStep,
+                statusLabel = nextLabel
+            ).onSuccess {
+                _snackbarMessage.value = "Assigned $cleanName to ${order.orderCode} ($nextLabel)"
+            }.onFailure {
+                _snackbarMessage.value = "Could not assign delivery partner"
+            }
+        }
+    }
+
+    fun adminMarkCodDelivered(order: OrderDoc) {
+        if (!_isAdmin.value) return
+        viewModelScope.launch {
+            repository.updateOrderDelivery(
+                orderId = order.id,
+                statusStep = 3L,
+                statusLabel = "Delivered",
+                codCollected = true
+            ).onSuccess {
+                _snackbarMessage.value = "Order ${order.orderCode} Delivered · ₹${order.grandTotal} COD Collected!"
+            }.onFailure {
+                _snackbarMessage.value = "Failed to complete COD delivery"
+            }
         }
     }
 

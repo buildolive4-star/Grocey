@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -100,6 +101,8 @@ fun AdminPanelScreen(
     onAdjustStock: (ProductDoc, Long) -> Unit,
     onDeleteProduct: (ProductDoc) -> Unit,
     onUpdateOrderStatus: (OrderDoc, Long, String) -> Unit,
+    onAssignDeliveryPartner: (OrderDoc, String, String, Boolean) -> Unit,
+    onMarkCodDelivered: (OrderDoc) -> Unit,
     onUpdateServiceStatus: (ServiceBookingDoc, String) -> Unit,
     onSaveCoupon: (CouponDoc, () -> Unit) -> Unit,
     onToggleCoupon: (CouponDoc) -> Unit,
@@ -191,7 +194,13 @@ fun AdminPanelScreen(
                     selected = activeTab == AdminTab.ORDERS,
                     onClick = { onSelectTab(AdminTab.ORDERS) },
                     icon = { Icon(Icons.Filled.ReceiptLong, contentDescription = "Orders") },
-                    label = { Text("Orders (${metrics.pendingOrders})") }
+                    label = { Text("Orders") }
+                )
+                NavigationBarItem(
+                    selected = activeTab == AdminTab.DELIVERY,
+                    onClick = { onSelectTab(AdminTab.DELIVERY) },
+                    icon = { Icon(Icons.Filled.LocalShipping, contentDescription = "Delivery Panel") },
+                    label = { Text("Delivery") }
                 )
                 NavigationBarItem(
                     selected = activeTab == AdminTab.CATALOG,
@@ -254,6 +263,12 @@ fun AdminPanelScreen(
                 AdminTab.ORDERS -> AdminOrdersManager(
                     orders = orders,
                     onUpdateOrderStatus = onUpdateOrderStatus
+                )
+                AdminTab.DELIVERY -> AdminDeliveryPanel(
+                    orders = orders,
+                    onAssignPartner = onAssignDeliveryPartner,
+                    onUpdateOrderStatus = onUpdateOrderStatus,
+                    onMarkCodDelivered = onMarkCodDelivered
                 )
                 AdminTab.CATALOG -> AdminCatalogManager(
                     products = products,

@@ -16,8 +16,30 @@
         android:theme="@style/Theme.MyApplication">
         <activity
             android:name=".MainActivity"
+            android:enabled="${userLauncherEnabled}"
             android:exported="true"
-            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher"
+            android:label="QuickKart 24"
+            android:launchMode="singleTask"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:taskAffinity="com.aistudio.quickkart.vqrmzx.user"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".AdminActivity"
+            android:enabled="${adminLauncherEnabled}"
+            android:exported="true"
+            android:icon="@drawable/ic_admin_launcher"
+            android:label="QuickKart Admin"
+            android:launchMode="singleTask"
+            android:roundIcon="@drawable/ic_admin_launcher"
+            android:taskAffinity="com.aistudio.quickkart.vqrmzx.admin"
             android:theme="@style/Theme.MyApplication">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

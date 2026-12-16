@@ -26,6 +26,8 @@ android {
       "ADMIN" -> "QuickKart Admin"
       else -> "QuickKart 24"
     }
+    manifestPlaceholders["userLauncherEnabled"] = if (appMode == "ADMIN") "false" else "true"
+    manifestPlaceholders["adminLauncherEnabled"] = if (appMode == "USER") "false" else "true"
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

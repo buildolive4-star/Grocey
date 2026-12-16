@@ -143,7 +143,7 @@ jobs:
 
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
-      - name: Build QuickKart USER APK (No Admin Key Embedded)
+      - name: Build QuickKart USER-ONLY APK (Safe for Customers, No Admin Key)
         run: |
           set -e
           printf 'IMGBB_API_KEY=MY_IMGBB_API_KEY\n' > .env
@@ -157,17 +157,36 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-User.apk
           ls -lh dist/QuickKart-User.apk
 
-      - name: Build QuickKart ADMIN APK (With ImgBB Photo Upload)
+      - name: Build QuickKart SAME-PHONE Dual-Icon APK (User + Admin on 1 Phone)
         env:
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
         run: |
           set -e
           if [ -n "$IMGBB_API_KEY" ]; then
             printf 'IMGBB_API_KEY=%s\n' "$IMGBB_API_KEY" > .env
-            echo "Injected IMGBB_API_KEY secret into Admin APK build"
+            echo "Injected IMGBB_API_KEY secret into Same-Phone Dual-Icon APK build"
           else
             printf 'IMGBB_API_KEY=MY_IMGBB_API_KEY\n' > .env
             echo "Warning: IMGBB_API_KEY secret not set; Admin photo upload will use placeholder"
+          fi
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug -PappMode=BOTH --no-daemon --no-configuration-cache --stacktrace
+          else
+            gradle :app:assembleDebug -PappMode=BOTH --no-daemon --no-configuration-cache --stacktrace
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-SamePhone-UserAndAdmin.apk
+          ls -lh dist/QuickKart-SamePhone-UserAndAdmin.apk
+
+      - name: Build QuickKart ADMIN-ONLY APK (Standalone Admin Panel)
+        env:
+          IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
+        run: |
+          set -e
+          if [ -n "$IMGBB_API_KEY" ]; then
+            printf 'IMGBB_API_KEY=%s\n' "$IMGBB_API_KEY" > .env
+          else
+            printf 'IMGBB_API_KEY=MY_IMGBB_API_KEY\n' > .env
           fi
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
@@ -179,31 +198,40 @@ jobs:
           ls -lh dist/QuickKart-Admin.apk
           rm -f .env
 
-      - name: Upload User APK Artifact
+      - name: Upload Same-Phone Dual-Icon APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickKart-SamePhone-UserAndAdmin-APK
+          path: dist/QuickKart-SamePhone-UserAndAdmin.apk
+          retention-days: 30
+
+      - name: Upload User-Only APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: QuickKart-User-APK
           path: dist/QuickKart-User.apk
           retention-days: 30
 
-      - name: Upload Admin APK Artifact
+      - name: Upload Admin-Only APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: QuickKart-Admin-APK
           path: dist/QuickKart-Admin.apk
           retention-days: 30
 
-      - name: Publish Both APKs to GitHub Releases
+      - name: Publish All APKs to GitHub Releases
         uses: softprops/action-gh-release@v2
         continue-on-error: true
         with:
           tag_name: latest-apk
-          name: QuickKart 24 (User & Admin APKs)
+          name: QuickKart 24 (Same-Phone Dual + Separate APKs)
           body: |
-            Separate downloadable Android APKs built automatically via GitHub Actions:
-            - **`QuickKart-User.apk`** — Customer Grocery & Home Services App (Cash on Delivery)
-            - **`QuickKart-Admin.apk`** — Store Owner Admin Panel (Live Orders, Inventory & ImgBB Photo Upload)
+            Downloadable Android APKs built automatically via GitHub Actions:
+            - **`QuickKart-SamePhone-UserAndAdmin.apk`** — Install on ONE mobile to get BOTH separate app icons (**QuickKart 24** + **QuickKart Admin**) running side-by-side on the same phone!
+            - **`QuickKart-User.apk`** — Customer-only Grocery & Home Services App (Cash on Delivery, safe to share with customers)
+            - **`QuickKart-Admin.apk`** — Standalone Admin Panel App (Live Orders, Inventory & ImgBB Photo Upload)
           files: |
+            dist/QuickKart-SamePhone-UserAndAdmin.apk
             dist/QuickKart-User.apk
             dist/QuickKart-Admin.apk
           make_latest: true
