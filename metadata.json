@@ -1,0 +1,6 @@
+{
+  "name": "QuickKart 24",
+  "description": "Fast hyperlocal grocery, fresh organic produce, hot food, and doorstep home services delivery app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

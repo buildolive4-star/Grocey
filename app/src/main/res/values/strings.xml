@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">QuickKart 24</string>
+    <string name="brand_tagline">By Aahana Organic Fresh</string>
+    <string name="delivering_to">DELIVERING TO</string>
+    <string name="delivery_eta_badge">12–18 mins</string>
+    <string name="store_open_hours">OPEN NOW · 24×7 Express</string>
+    <string name="whatsapp_order_label">WhatsApp Quick Order: +91 9762694570</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_categories">Categories</string>
+    <string name="nav_orders">Orders</string>
+    <string name="nav_cart">Cart</string>
+    <string name="nav_account">Account</string>
+    <string name="search_placeholder">Search onions, biryani, dahi, services…</string>
+    <string name="popular_products">Popular Products</string>
+    <string name="flash_deals">Lightning Deals</string>
+    <string name="our_services">Doorstep Services</string>
+    <string name="shop_by_category">Shop by Category</string>
+    <string name="cart_empty_title">Your cart is empty</string>
+    <string name="cart_empty_subtitle">Add farm-fresh veggies, fruits, dairy, or hot meals to get started!</string>
+    <string name="start_shopping">Start Shopping</string>
+    <string name="orders_empty_title">No orders yet</string>
+    <string name="orders_empty_subtitle">Your placed grocery &amp; food orders will appear here with live tracking.</string>
+    <string name="services_empty_title">No service bookings yet</string>
+    <string name="services_empty_subtitle">Book verified home barbers, beauticians, mobile or appliance technicians.</string>
+</resources>
