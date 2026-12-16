@@ -1,529 +1,593 @@
 package com.example.ui
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.catalog.QuickKartCatalog
-import com.example.data.local.AddressEntity
-import com.example.data.local.OrderEntity
-import com.example.data.local.QuickKartDatabase
-import com.example.data.local.ServiceBookingEntity
-import com.example.data.local.UserProfileEntity
-import com.example.data.model.CartItemDetail
-import com.example.data.model.GroceryProduct
+import com.example.data.firebase.AddressDoc
+import com.example.data.firebase.CartItemDoc
+import com.example.data.firebase.CouponDoc
+import com.example.data.firebase.OperationType
+import com.example.data.firebase.OrderDoc
+import com.example.data.firebase.ProductDoc
+import com.example.data.firebase.QuickKartFirestoreRepository
+import com.example.data.firebase.ServiceBookingDoc
+import com.example.data.firebase.handleFirestoreError
+import com.example.data.firebase.isVerifiedBootstrapAdmin
 import com.example.data.model.HomeService
-import com.example.data.model.OrderLineItem
 import com.example.data.model.ProductCategory
-import com.example.data.model.PromoCoupon
 import com.example.data.model.ServicePackage
-import com.example.data.repository.QuickKartRepository
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
-enum class MainTab { HOME, CATEGORIES, ORDERS, CART, ACCOUNT }
+enum class AppPanelMode { USER, ADMIN }
+enum class UserTab { HOME, CATEGORIES, ORDERS, CART, ACCOUNT }
+enum class AdminTab { DASHBOARD, ORDERS, CATALOG, SERVICES }
 
-enum class SortOption(val label: String) {
-    RELEVANCE("Relevance"),
-    PRICE_LOW("Price: Low to High"),
-    PRICE_HIGH("Price: High to Low"),
-    DISCOUNT("Biggest Discount")
-}
-
-data class CartPricingSummary(
-    val itemCount: Int = 0,
-    val subtotal: Int = 0,
+@Immutable
+data class CartSummary(
+    val items: List<CartItemDoc> = emptyList(),
+    val totalItemCount: Int = 0,
+    val itemSubtotal: Int = 0,
     val totalMrp: Int = 0,
-    val mrpSavings: Int = 0,
+    val productSavings: Int = 0,
+    val appliedCoupon: CouponDoc? = null,
+    val couponDiscount: Int = 0,
     val deliveryFee: Int = 0,
     val handlingFee: Int = 0,
-    val couponDiscount: Int = 0,
-    val tipAmount: Int = 0,
     val grandTotal: Int = 0,
-    val freeDeliveryRemaining: Int = 199,
-    val totalSavings: Int = 0,
-    val appliedCoupon: PromoCoupon? = null
+    val freeDeliveryRemaining: Int = 199
 )
 
-class QuickKartViewModel(application: Application) : AndroidViewModel(application) {
+@Immutable
+data class AdminMetrics(
+    val totalRevenue: Long = 0L,
+    val totalOrders: Int = 0,
+    val pendingOrders: Int = 0,
+    val deliveredOrders: Int = 0,
+    val totalProducts: Int = 0,
+    val lowStockProducts: Int = 0,
+    val pendingBookings: Int = 0
+)
 
-    private val repository = QuickKartRepository(
-        QuickKartDatabase.getInstance(application).quickKartDao()
-    )
+@OptIn(ExperimentalCoroutinesApi::class)
+class QuickKartViewModel(
+    private val repository: QuickKartFirestoreRepository,
+    val user: FirebaseUser
+) : ViewModel() {
 
-    val allProducts: List<GroceryProduct> = QuickKartCatalog.products
-    val allServices: List<HomeService> = QuickKartCatalog.homeServices
-    val availableCoupons: List<PromoCoupon> = QuickKartCatalog.coupons
+    val uid: String = user.uid
+    val displayName: String = user.displayName?.takeIf { it.isNotBlank() } ?: "QuickKart User"
+    val userEmail: String = user.email.orEmpty()
 
-    // Navigation & UI state
-    private val _currentTab = MutableStateFlow(MainTab.HOME)
-    val currentTab: StateFlow<MainTab> = _currentTab.asStateFlow()
+    private val _isAdmin = MutableStateFlow(user.isVerifiedBootstrapAdmin())
+    val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
-    private val _selectedHomeCategory = MutableStateFlow(ProductCategory.ALL)
-    val selectedHomeCategory: StateFlow<ProductCategory> = _selectedHomeCategory.asStateFlow()
+    private val _panelMode = MutableStateFlow(AppPanelMode.USER)
+    val panelMode: StateFlow<AppPanelMode> = _panelMode.asStateFlow()
 
-    private val _selectedCatalogCategory = MutableStateFlow(ProductCategory.VEGETABLES)
-    val selectedCatalogCategory: StateFlow<ProductCategory> = _selectedCatalogCategory.asStateFlow()
+    private val _currentTab = MutableStateFlow(UserTab.HOME)
+    val currentTab: StateFlow<UserTab> = _currentTab.asStateFlow()
 
-    private val _isSearchOpen = MutableStateFlow(false)
-    val isSearchOpen: StateFlow<Boolean> = _isSearchOpen.asStateFlow()
+    private val _adminTab = MutableStateFlow(AdminTab.DASHBOARD)
+    val adminTab: StateFlow<AdminTab> = _adminTab.asStateFlow()
+
+    private val _selectedCategory = MutableStateFlow(ProductCategory.ALL)
+    val selectedCategory: StateFlow<ProductCategory> = _selectedCategory.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _searchSort = MutableStateFlow(SortOption.RELEVANCE)
-    val searchSort: StateFlow<SortOption> = _searchSort.asStateFlow()
-
-    private val _searchFilterTag = MutableStateFlow("All")
-    val searchFilterTag: StateFlow<String> = _searchFilterTag.asStateFlow()
-
-    // Active product variant selections per productId
-    private val _selectedVariants = MutableStateFlow<Map<String, Int>>(emptyMap())
-    val selectedVariants: StateFlow<Map<String, Int>> = _selectedVariants.asStateFlow()
-
-    // Modals / Sheets
-    private val _activeProductDetail = MutableStateFlow<GroceryProduct?>(null)
-    val activeProductDetail: StateFlow<GroceryProduct?> = _activeProductDetail.asStateFlow()
-
-    private val _activeServiceToBook = MutableStateFlow<HomeService?>(null)
-    val activeServiceToBook: StateFlow<HomeService?> = _activeServiceToBook.asStateFlow()
-
-    private val _showAddressSheet = MutableStateFlow(false)
-    val showAddressSheet: StateFlow<Boolean> = _showAddressSheet.asStateFlow()
-
-    private val _showWishlistSheet = MutableStateFlow(false)
-    val showWishlistSheet: StateFlow<Boolean> = _showWishlistSheet.asStateFlow()
-
-    // Checkout options
     private val _appliedCouponCode = MutableStateFlow<String?>(null)
     val appliedCouponCode: StateFlow<String?> = _appliedCouponCode.asStateFlow()
 
-    private val _selectedTip = MutableStateFlow(0)
-    val selectedTip: StateFlow<Int> = _selectedTip.asStateFlow()
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
-    private val _selectedInstruction = MutableStateFlow("Leave at door")
-    val selectedInstruction: StateFlow<String> = _selectedInstruction.asStateFlow()
+    private val _isBusy = MutableStateFlow(false)
+    val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
-    private val _selectedPaymentMethod = MutableStateFlow("UPI (GPay / PhonePe)")
-    val selectedPaymentMethod: StateFlow<String> = _selectedPaymentMethod.asStateFlow()
+    val homeServices: List<HomeService> = QuickKartCatalog.homeServices
 
-    // Flash sale countdown seconds
-    private val _flashCountdownSec = MutableStateFlow(6138L) // 01:42:18
-    val flashCountdownSec: StateFlow<Long> = _flashCountdownSec.asStateFlow()
+    // --- SAFE FLOW WRAPPER (Two-Tier CancellationException Unwrapping) ---
 
-    // Snackbar messages
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val messages = _messages.asSharedFlow()
+    private fun <T> Flow<T>.safeStateIn(path: String, initial: T): StateFlow<T> =
+        this.catch { error ->
+            val firestoreEx = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreEx != null) {
+                handleFirestoreError(firestoreEx, OperationType.LIST, path)
+                _snackbarMessage.value = "Sync notice: ${firestoreEx.code.name.lowercase().replace('_', ' ')}"
+                emit(initial)
+            } else if (error is CancellationException) {
+                throw error
+            } else {
+                handleFirestoreError(Exception(error), OperationType.LIST, path)
+                emit(initial)
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initial)
 
-    // Persisted Room streams
-    val cartItems: StateFlow<List<CartItemDetail>> = repository.cartItems
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // --- USER PANEL LIVE FIRESTORE STREAMS ---
 
-    val wishlistIds: StateFlow<Set<String>> = repository.wishlistIds
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    val activeProducts: StateFlow<List<ProductDoc>> =
+        repository.observeActiveProducts().safeStateIn("products(active)", emptyList())
 
-    val addresses: StateFlow<List<AddressEntity>> = repository.addresses
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val activeCoupons: StateFlow<List<CouponDoc>> =
+        repository.observeActiveCoupons().safeStateIn("coupons(active)", emptyList())
 
-    val orders: StateFlow<List<OrderEntity>> = repository.orders
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val cartItems: StateFlow<List<CartItemDoc>> =
+        repository.observeUserCart(uid).safeStateIn("users/$uid/cart", emptyList())
 
-    val serviceBookings: StateFlow<List<ServiceBookingEntity>> = repository.serviceBookings
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val wishlistIds: StateFlow<Set<String>> =
+        repository.observeWishlistIds(uid).safeStateIn("users/$uid/wishlist", emptySet())
 
-    val userRatings: StateFlow<Map<String, Int>> = repository.userRatings
+    val addresses: StateFlow<List<AddressDoc>> =
+        repository.observeAddresses(uid).safeStateIn("users/$uid/addresses", emptyList())
+
+    val userOrders: StateFlow<List<OrderDoc>> =
+        repository.observeUserOrders(uid).safeStateIn("orders(user=$uid)", emptyList())
+
+    val userServiceBookings: StateFlow<List<ServiceBookingDoc>> =
+        repository.observeUserServiceBookings(uid).safeStateIn("service_bookings(user=$uid)", emptyList())
+
+    // --- ADMIN PANEL LIVE FIRESTORE STREAMS (strictly gated on verified admin role) ---
+
+    val adminProducts: StateFlow<List<ProductDoc>> =
+        isAdmin.flatMapLatest { admin ->
+            if (admin) repository.observeAllProductsForAdmin() else flowOf(emptyList())
+        }.safeStateIn("products(admin)", emptyList())
+
+    val adminOrders: StateFlow<List<OrderDoc>> =
+        isAdmin.flatMapLatest { admin ->
+            if (admin) repository.observeAllOrdersForAdmin() else flowOf(emptyList())
+        }.safeStateIn("orders(admin)", emptyList())
+
+    val adminServiceBookings: StateFlow<List<ServiceBookingDoc>> =
+        isAdmin.flatMapLatest { admin ->
+            if (admin) repository.observeAllServiceBookingsForAdmin() else flowOf(emptyList())
+        }.safeStateIn("service_bookings(admin)", emptyList())
+
+    val adminCoupons: StateFlow<List<CouponDoc>> =
+        isAdmin.flatMapLatest { admin ->
+            if (admin) repository.observeAllCouponsForAdmin() else flowOf(emptyList())
+        }.safeStateIn("coupons(admin)", emptyList())
+
+    val adminMetrics: StateFlow<AdminMetrics> = combine(
+        adminOrders,
+        adminProducts,
+        adminServiceBookings
+    ) { orders, products, bookings ->
+        val validOrders = orders.filter { it.statusStep >= 0 }
+        AdminMetrics(
+            totalRevenue = validOrders.sumOf { it.grandTotal },
+            totalOrders = orders.size,
+            pendingOrders = orders.count { it.statusStep in 0L..2L },
+            deliveredOrders = orders.count { it.statusStep == 3L },
+            totalProducts = products.size,
+            lowStockProducts = products.count { it.stock <= 10L },
+            pendingBookings = bookings.count { it.status == "Confirmed" || it.status == "In Progress" }
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AdminMetrics())
+
+    // --- DERIVED UI STATES ---
+
+    val selectedAddress: StateFlow<AddressDoc?> = addresses
+        .map { list -> list.firstOrNull { it.selected } ?: list.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val cartQuantityMap: StateFlow<Map<String, Int>> = cartItems
+        .map { items -> items.associate { it.productId to it.quantity.toInt() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val userProfile: StateFlow<UserProfileEntity> = repository.userProfile
-        .combine(MutableStateFlow(Unit)) { profile, _ ->
-            profile ?: UserProfileEntity(
-                id = 1,
-                fullName = "Aarav Sharma",
-                phone = "+91 98765 43210",
-                email = "aarav.sharma@quickkart24.in",
-                darkModePreference = 1
-            )
-        }
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            UserProfileEntity(1, "Aarav Sharma", "+91 98765 43210", "aarav.sharma@quickkart24.in", 1)
-        )
-
-    val cartPricing: StateFlow<CartPricingSummary> = combine(
+    val cartSummary: StateFlow<CartSummary> = combine(
         cartItems,
-        appliedCouponCode,
-        selectedTip
-    ) { items, couponCode, tip ->
+        activeCoupons,
+        _appliedCouponCode
+    ) { items, coupons, couponCode ->
         if (items.isEmpty()) {
-            CartPricingSummary()
+            CartSummary()
         } else {
-            val itemCount = items.sumOf { it.quantity }
+            val totalQty = items.sumOf { it.quantity.toInt() }
             val subtotal = items.sumOf { it.lineTotal }
             val totalMrp = items.sumOf { it.lineMrp }
-            val mrpSavings = (totalMrp - subtotal).coerceAtLeast(0)
-            val handlingFee = 5
-            val baseDeliveryFee = if (subtotal >= 199) 0 else 25
-            val freeDelRemaining = (199 - subtotal).coerceAtLeast(0)
+            val savings = (totalMrp - subtotal).coerceAtLeast(0)
+            val freeThreshold = 199
+            val baseDelivery = if (subtotal >= freeThreshold) 0 else 19
+            val handling = 5
 
-            val validCoupon = couponCode?.let { code ->
-                availableCoupons.firstOrNull {
-                    it.code.equals(code, ignoreCase = true) && subtotal >= it.minOrder
+            val coupon = couponCode?.let { code ->
+                coupons.firstOrNull { it.code.equals(code, ignoreCase = true) }
+            }
+            var discount = 0
+            var deliveryFee = baseDelivery
+            var validCoupon: CouponDoc? = null
+
+            if (coupon != null && subtotal >= coupon.minOrder.toInt()) {
+                validCoupon = coupon
+                if (coupon.freeDeliveryOnly) {
+                    deliveryFee = 0
+                } else if (coupon.flatDiscount > 0) {
+                    discount = coupon.flatDiscount.toInt()
+                } else if (coupon.percentDiscount > 0) {
+                    val pct = (subtotal * coupon.percentDiscount.toInt()) / 100
+                    discount = if (coupon.maxDiscount > 0) pct.coerceAtMost(coupon.maxDiscount.toInt()) else pct
                 }
             }
 
-            val finalDeliveryFee = if (validCoupon?.freeDeliveryOnly == true) 0 else baseDeliveryFee
-            val deliverySavings = if (baseDeliveryFee > finalDeliveryFee) baseDeliveryFee else 0
-
-            val couponDiscount = when {
-                validCoupon == null -> 0
-                validCoupon.flatDiscount > 0 -> validCoupon.flatDiscount
-                validCoupon.percentDiscount > 0 -> {
-                    val computed = (subtotal * validCoupon.percentDiscount) / 100
-                    if (validCoupon.maxDiscount > 0) minOf(computed, validCoupon.maxDiscount) else computed
-                }
-                else -> 0
-            }.coerceAtMost(subtotal)
-
-            val grandTotal = (subtotal - couponDiscount + finalDeliveryFee + handlingFee + tip).coerceAtLeast(0)
-
-            CartPricingSummary(
-                itemCount = itemCount,
-                subtotal = subtotal,
+            val grandTotal = (subtotal - discount + deliveryFee + handling).coerceAtLeast(0)
+            CartSummary(
+                items = items,
+                totalItemCount = totalQty,
+                itemSubtotal = subtotal,
                 totalMrp = totalMrp,
-                mrpSavings = mrpSavings,
-                deliveryFee = finalDeliveryFee,
-                handlingFee = handlingFee,
-                couponDiscount = couponDiscount,
-                tipAmount = tip,
+                productSavings = savings,
+                appliedCoupon = validCoupon,
+                couponDiscount = discount,
+                deliveryFee = deliveryFee,
+                handlingFee = handling,
                 grandTotal = grandTotal,
-                freeDeliveryRemaining = freeDelRemaining,
-                totalSavings = mrpSavings + couponDiscount + deliverySavings,
-                appliedCoupon = validCoupon
+                freeDeliveryRemaining = (freeThreshold - subtotal).coerceAtLeast(0)
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CartPricingSummary())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CartSummary())
 
     init {
         viewModelScope.launch {
-            repository.ensureSeedData()
-        }
-        viewModelScope.launch {
-            while (true) {
-                delay(1000L)
-                _flashCountdownSec.value = if (_flashCountdownSec.value > 0) _flashCountdownSec.value - 1 else 7200L
-            }
+            repository.ensureUserProfile(user)
+            val verifiedAdmin = repository.checkIsAdmin(user)
+            _isAdmin.value = verifiedAdmin
         }
     }
 
-    fun selectTab(tab: MainTab) {
-        _isSearchOpen.value = false
+    // --- NAVIGATION & MODE SWITCHING ---
+
+    fun switchPanelMode(mode: AppPanelMode) {
+        if (mode == AppPanelMode.ADMIN && !_isAdmin.value) {
+            _snackbarMessage.value = "Admin access restricted to authorized store owners."
+            return
+        }
+        _panelMode.value = mode
+    }
+
+    fun selectUserTab(tab: UserTab) {
         _currentTab.value = tab
     }
 
-    fun selectHomeCategory(category: ProductCategory) {
-        _selectedHomeCategory.value = category
+    fun selectAdminTab(tab: AdminTab) {
+        _adminTab.value = tab
     }
 
-    fun openCategoryInExplorer(category: ProductCategory) {
-        _selectedCatalogCategory.value = if (category == ProductCategory.ALL) ProductCategory.VEGETABLES else category
-        _isSearchOpen.value = false
-        _currentTab.value = MainTab.CATEGORIES
+    fun selectCategory(category: ProductCategory) {
+        _selectedCategory.value = category
     }
 
-    fun selectCatalogCategory(category: ProductCategory) {
-        _selectedCatalogCategory.value = category
-    }
-
-    fun openSearch(initialQuery: String = "") {
-        if (initialQuery.isNotEmpty()) _searchQuery.value = initialQuery
-        _isSearchOpen.value = true
-    }
-
-    fun closeSearch() {
-        _isSearchOpen.value = false
+    fun openCategoryInShop(category: ProductCategory) {
+        _selectedCategory.value = category
+        _currentTab.value = UserTab.CATEGORIES
     }
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
     }
 
-    fun updateSearchSort(sort: SortOption) {
-        _searchSort.value = sort
+    fun clearSnackbar() {
+        _snackbarMessage.value = null
     }
 
-    fun updateSearchFilterTag(tag: String) {
-        _searchFilterTag.value = tag
+    fun showMessage(msg: String) {
+        _snackbarMessage.value = msg
     }
 
-    fun selectVariant(productId: String, variantIndex: Int) {
-        _selectedVariants.value = _selectedVariants.value + (productId to variantIndex)
-    }
+    // --- USER CART & WISHLIST ACTIONS ---
 
-    fun getVariantIndex(productId: String): Int = _selectedVariants.value[productId] ?: 0
-
-    fun openProductDetail(product: GroceryProduct) {
-        _activeProductDetail.value = product
-    }
-
-    fun closeProductDetail() {
-        _activeProductDetail.value = null
-    }
-
-    fun openServiceBooking(service: HomeService) {
-        _activeServiceToBook.value = service
-    }
-
-    fun closeServiceBooking() {
-        _activeServiceToBook.value = null
-    }
-
-    fun setAddressSheetVisible(visible: Boolean) {
-        _showAddressSheet.value = visible
-    }
-
-    fun setWishlistSheetVisible(visible: Boolean) {
-        _showWishlistSheet.value = visible
-    }
-
-    fun updateCartItem(productId: String, variantLabel: String, delta: Int) {
+    fun incrementProduct(product: ProductDoc) {
+        val currentQty = cartQuantityMap.value[product.id] ?: 0
+        if (currentQty >= product.stockInt && product.stockInt > 0) {
+            _snackbarMessage.value = "Only ${product.stockInt} left in stock"
+            return
+        }
         viewModelScope.launch {
-            val current = cartItems.value.firstOrNull {
-                it.product.id == productId && it.variant.label == variantLabel
-            }?.quantity ?: 0
-            repository.setCartQuantity(productId, variantLabel, current + delta)
+            repository.setCartQuantity(uid, product, currentQty + 1)
+                .onFailure { _snackbarMessage.value = "Could not update cart. Try again." }
+        }
+    }
+
+    fun decrementProduct(product: ProductDoc) {
+        val currentQty = cartQuantityMap.value[product.id] ?: 0
+        if (currentQty <= 0) return
+        viewModelScope.launch {
+            repository.setCartQuantity(uid, product, currentQty - 1)
+                .onFailure { _snackbarMessage.value = "Could not update cart." }
+        }
+    }
+
+    fun updateCartItemQty(item: CartItemDoc, delta: Int) {
+        val next = (item.quantity.toInt() + delta).coerceAtLeast(0)
+        viewModelScope.launch {
+            repository.updateCartItemQuantity(uid, item, next)
+                .onFailure { _snackbarMessage.value = "Could not update cart." }
         }
     }
 
     fun toggleWishlist(productId: String) {
+        val saved = productId in wishlistIds.value
         viewModelScope.launch {
-            val isWishlisted = wishlistIds.value.contains(productId)
-            repository.toggleWishlist(productId, isWishlisted)
-            _messages.tryEmit(if (isWishlisted) "Removed from Wishlist" else "Saved to Wishlist")
-        }
-    }
-
-    fun rateProduct(productId: String, stars: Int) {
-        viewModelScope.launch {
-            repository.rateProduct(productId, stars)
-            _messages.tryEmit("Thanks for rating $stars★!")
+            repository.toggleWishlist(uid, productId, saved)
+                .onSuccess {
+                    _snackbarMessage.value = if (saved) "Removed from favorites" else "Saved to favorites"
+                }
         }
     }
 
     fun applyCoupon(code: String) {
-        val clean = code.trim().uppercase()
-        val coupon = availableCoupons.firstOrNull { it.code.equals(clean, ignoreCase = true) }
-        if (coupon == null) {
-            _messages.tryEmit("Coupon '$clean' is not valid")
+        val trimmed = code.trim().uppercase()
+        if (trimmed.isEmpty()) {
+            _appliedCouponCode.value = null
             return
         }
-        val subtotal = cartItems.value.sumOf { it.lineTotal }
-        if (subtotal < coupon.minOrder) {
-            _appliedCouponCode.value = coupon.code
-            _messages.tryEmit("Coupon ${coupon.code} saved! Add ₹${coupon.minOrder - subtotal} more to unlock.")
+        val match = activeCoupons.value.firstOrNull { it.code.equals(trimmed, ignoreCase = true) }
+        if (match == null) {
+            _snackbarMessage.value = "Coupon '$trimmed' is not active or invalid"
             return
         }
-        _appliedCouponCode.value = coupon.code
-        _messages.tryEmit("Coupon ${coupon.code} applied!")
+        if (cartSummary.value.itemSubtotal < match.minOrder.toInt()) {
+            _snackbarMessage.value = "Add ₹${match.minOrder - cartSummary.value.itemSubtotal} more to use ${match.code}"
+            return
+        }
+        _appliedCouponCode.value = match.code
+        _snackbarMessage.value = "Coupon ${match.code} applied!"
     }
 
     fun removeCoupon() {
         _appliedCouponCode.value = null
-        _messages.tryEmit("Coupon removed")
+        _snackbarMessage.value = "Coupon removed"
     }
 
-    fun setTip(tip: Int) {
-        _selectedTip.value = tip
-    }
+    // --- ADDRESS & ORDER CHECKOUT ---
 
-    fun setDeliveryInstruction(instruction: String) {
-        _selectedInstruction.value = instruction
-    }
-
-    fun setPaymentMethod(method: String) {
-        _selectedPaymentMethod.value = method
-    }
-
-    fun addAddress(
-        label: String,
-        recipientName: String,
-        phone: String,
-        houseAndStreet: String,
-        landmark: String,
-        cityAndPincode: String
-    ) {
+    fun addAddress(label: String, addressLine: String, landmark: String, pincode: String) {
+        if (addressLine.isBlank()) {
+            _snackbarMessage.value = "Please enter your street / flat address"
+            return
+        }
         viewModelScope.launch {
-            repository.saveAddress(
-                AddressEntity(
-                    label = label.ifBlank { "Home" },
-                    recipientName = recipientName.ifBlank { userProfile.value.fullName },
-                    phone = phone.ifBlank { userProfile.value.phone },
-                    houseAndStreet = houseAndStreet.trim(),
-                    landmark = landmark.trim(),
-                    cityAndPincode = cityAndPincode.trim().ifBlank { "Lucknow, Uttar Pradesh" }
-                ),
-                makeDefault = true
+            val doc = AddressDoc(
+                label = label.ifBlank { "Home" },
+                addressLine = addressLine.trim(),
+                landmark = landmark.trim(),
+                pincode = pincode.trim().ifBlank { "110001" },
+                selected = true
             )
-            _messages.tryEmit("Delivery address saved & selected")
+            repository.addAddress(uid, doc)
+                .onSuccess { _snackbarMessage.value = "${doc.label} address saved" }
+                .onFailure { _snackbarMessage.value = "Could not save address" }
         }
     }
 
-    fun selectAddress(id: Long) {
+    fun selectAddress(addressId: String) {
         viewModelScope.launch {
-            repository.selectDefaultAddress(id)
-            _showAddressSheet.value = false
-            _messages.tryEmit("Delivery location updated")
+            repository.selectAddress(uid, addressId)
         }
     }
 
-    fun deleteAddress(id: Long) {
+    fun placeOrder(paymentMethod: String, deliverySlot: String, onSuccess: (String) -> Unit) {
+        val summary = cartSummary.value
+        if (summary.items.isEmpty()) {
+            _snackbarMessage.value = "Your cart is empty"
+            return
+        }
+        val addrText = selectedAddress.value?.let {
+            "${it.label}: ${it.addressLine}, ${it.pincode}"
+        } ?: "Home: Default Address"
+
+        val itemsText = summary.items.joinToString(", ") {
+            "${it.productName} (${it.unitLabel}) ×${it.quantity}"
+        }
+        val orderCode = "QK-${Random.nextInt(1000, 9999)}"
+        val order = OrderDoc(
+            orderCode = orderCode,
+            userId = uid,
+            customerName = displayName,
+            customerEmail = userEmail,
+            itemsSummary = itemsText,
+            itemsCount = summary.totalItemCount.toLong(),
+            subtotal = summary.itemSubtotal.toLong(),
+            discountAmount = summary.couponDiscount.toLong(),
+            deliveryFee = (summary.deliveryFee + summary.handlingFee).toLong(),
+            grandTotal = summary.grandTotal.toLong(),
+            paymentMethod = paymentMethod,
+            addressText = addrText,
+            deliverySlot = deliverySlot,
+            statusStep = 0L,
+            statusLabel = "Confirmed",
+            couponCode = summary.appliedCoupon?.code
+        )
+
         viewModelScope.launch {
-            repository.deleteAddress(id)
-            _messages.tryEmit("Address deleted")
+            _isBusy.value = true
+            repository.placeOrder(order)
+                .onSuccess { code ->
+                    _appliedCouponCode.value = null
+                    _snackbarMessage.value = "Order $code placed! Live tracking active."
+                    onSuccess(code)
+                    _currentTab.value = UserTab.ORDERS
+                }
+                .onFailure {
+                    _snackbarMessage.value = "Order failed. Please check connection & retry."
+                }
+            _isBusy.value = false
         }
     }
 
-    fun placeOrder() {
-        val currentItems = cartItems.value
-        val pricing = cartPricing.value
-        if (currentItems.isEmpty()) return
-
-        val activeAddress = addresses.value.firstOrNull { it.isDefault } ?: addresses.value.firstOrNull()
-        val addressText = activeAddress?.let {
-            "${it.label} · ${it.houseAndStreet}, ${it.cityAndPincode}"
-        } ?: "Home · Lucknow, Uttar Pradesh"
-
-        val lineItems = currentItems.map {
-            OrderLineItem(
-                productId = it.product.id,
-                productName = it.product.name,
-                variantLabel = it.variant.label,
-                quantity = it.quantity,
-                unitPrice = it.variant.price,
-                unitMrp = it.variant.mrp
-            )
+    fun cancelOwnOrder(order: OrderDoc) {
+        if (order.statusStep != 0L) {
+            _snackbarMessage.value = "Order can only be cancelled before packing starts"
+            return
         }
-
-        val orderNum = "QK24-${(100000..999999).random()}"
         viewModelScope.launch {
-            val orderId = repository.placeOrder(
-                OrderEntity(
-                    orderNumber = orderNum,
-                    serializedItems = QuickKartRepository.encodeLineItems(lineItems),
-                    itemCount = pricing.itemCount,
-                    subtotal = pricing.subtotal,
-                    mrpSavings = pricing.mrpSavings,
-                    couponCode = pricing.appliedCoupon?.code,
-                    couponDiscount = pricing.couponDiscount,
-                    deliveryFee = pricing.deliveryFee,
-                    handlingFee = pricing.handlingFee,
-                    tipAmount = pricing.tipAmount,
-                    grandTotal = pricing.grandTotal,
-                    paymentMethod = _selectedPaymentMethod.value,
-                    addressSummary = addressText,
-                    deliveryInstruction = _selectedInstruction.value,
-                    statusStep = 0
-                )
-            )
-            _appliedCouponCode.value = null
-            _selectedTip.value = 0
-            _currentTab.value = MainTab.ORDERS
-            _messages.tryEmit("Order $orderNum placed! Arriving in 15 mins.")
-
-            // Smooth automatic live delivery progression for realistic quick-commerce tracking
-            launch {
-                delay(6000L)
-                repository.updateOrderStatus(orderId, 1)
-                delay(8000L)
-                repository.updateOrderStatus(orderId, 2)
-            }
+            repository.updateOrderStatus(order.id, -1L, "Cancelled")
+                .onSuccess { _snackbarMessage.value = "Order ${order.orderCode} cancelled" }
+                .onFailure { _snackbarMessage.value = "Could not cancel order" }
         }
     }
 
-    fun advanceOrderStatus(order: OrderEntity) {
-        if (order.statusStep >= 3) return
+    fun bookHomeService(service: HomeService, pkg: ServicePackage, slot: String, onBooked: (String) -> Unit) {
+        val addrText = selectedAddress.value?.let {
+            "${it.label}: ${it.addressLine}, ${it.pincode}"
+        } ?: "Home Address"
+        val code = "SV-${Random.nextInt(1000, 9999)}"
+        val booking = ServiceBookingDoc(
+            bookingCode = code,
+            userId = uid,
+            customerName = displayName,
+            serviceId = service.id,
+            serviceTitle = service.title,
+            packageTitle = pkg.title,
+            price = pkg.price.toLong(),
+            scheduledSlot = slot,
+            addressText = addrText,
+            status = "Confirmed"
+        )
         viewModelScope.launch {
-            repository.updateOrderStatus(order.id, order.statusStep + 1)
+            _isBusy.value = true
+            repository.createServiceBooking(booking)
+                .onSuccess {
+                    _snackbarMessage.value = "${service.title} booked ($code)!"
+                    onBooked(code)
+                }
+                .onFailure { _snackbarMessage.value = "Booking failed. Try again." }
+            _isBusy.value = false
         }
     }
 
-    fun reorderItems(order: OrderEntity) {
-        val items = QuickKartRepository.decodeLineItems(order.serializedItems)
-        if (items.isEmpty()) return
+    fun cancelOwnServiceBooking(booking: ServiceBookingDoc) {
+        if (booking.status != "Confirmed") return
         viewModelScope.launch {
-            items.forEach { item ->
-                repository.setCartQuantity(item.productId, item.variantLabel, item.quantity)
-            }
-            _currentTab.value = MainTab.CART
-            _messages.tryEmit("${items.size} item(s) added back to cart!")
+            repository.updateServiceBookingStatus(booking.id, "Cancelled")
+                .onSuccess { _snackbarMessage.value = "Booking ${booking.bookingCode} cancelled" }
         }
     }
 
-    fun bookHomeService(
-        service: HomeService,
-        pkg: ServicePackage,
-        dateLabel: String,
-        timeSlot: String,
-        notes: String
-    ) {
-        val activeAddress = addresses.value.firstOrNull { it.isDefault } ?: addresses.value.firstOrNull()
-        val addressText = activeAddress?.let {
-            "${it.label} · ${it.houseAndStreet}"
-        } ?: "Home · Lucknow"
+    // --- ADMIN PANEL ACTIONS ---
 
-        val code = "SRV-${(10000..99999).random()}"
+    fun adminSeedCatalog() {
+        if (!_isAdmin.value) return
         viewModelScope.launch {
-            repository.createServiceBooking(
-                ServiceBookingEntity(
-                    bookingCode = code,
-                    serviceId = service.id,
-                    serviceTitle = service.title,
-                    packageTitle = pkg.title,
-                    price = pkg.price,
-                    scheduledDate = dateLabel,
-                    timeSlot = timeSlot,
-                    addressSummary = addressText,
-                    notes = notes.trim(),
-                    status = "Confirmed"
-                )
-            )
-            _activeServiceToBook.value = null
-            _currentTab.value = MainTab.ORDERS
-            _messages.tryEmit("${service.title} booked ($code) for $dateLabel, $timeSlot")
+            _isBusy.value = true
+            repository.seedDefaultCatalogAndCoupons()
+                .onSuccess { count ->
+                    _snackbarMessage.value = "Synced $count products & 3 coupons live to Firebase!"
+                }
+                .onFailure {
+                    _snackbarMessage.value = "Seeding failed: ${it.message ?: "Permission denied"}"
+                }
+            _isBusy.value = false
         }
     }
 
-    fun cancelServiceBooking(bookingId: Long) {
+    fun adminSaveProduct(product: ProductDoc, isNew: Boolean, onDone: () -> Unit) {
+        if (!_isAdmin.value) return
+        if (product.name.isBlank()) {
+            _snackbarMessage.value = "Product name is required"
+            return
+        }
         viewModelScope.launch {
-            repository.updateServiceBookingStatus(bookingId, "Cancelled")
-            _messages.tryEmit("Service booking cancelled")
+            _isBusy.value = true
+            repository.saveProduct(product, isNew)
+                .onSuccess {
+                    _snackbarMessage.value = if (isNew) "Added '${product.name}' live!" else "Updated '${product.name}'"
+                    onDone()
+                }
+                .onFailure { _snackbarMessage.value = "Could not save product" }
+            _isBusy.value = false
         }
     }
 
-    fun updateUserProfile(fullName: String, phone: String, email: String) {
+    fun adminToggleProductActive(product: ProductDoc) {
+        if (!_isAdmin.value) return
         viewModelScope.launch {
-            val current = userProfile.value
-            repository.updateProfile(
-                current.copy(
-                    fullName = fullName.trim().ifBlank { current.fullName },
-                    phone = phone.trim().ifBlank { current.phone },
-                    email = email.trim().ifBlank { current.email }
-                )
-            )
-            _messages.tryEmit("Profile updated")
+            repository.updateProductQuickFields(product.id, active = !product.active)
+                .onSuccess {
+                    _snackbarMessage.value = if (!product.active) "${product.name} is now LIVE" else "${product.name} hidden from store"
+                }
         }
     }
 
-    fun setDarkModePreference(pref: Int) {
+    fun adminAdjustStock(product: ProductDoc, delta: Long) {
+        if (!_isAdmin.value) return
+        val next = (product.stock + delta).coerceIn(0L, 100000L)
         viewModelScope.launch {
-            repository.updateProfile(userProfile.value.copy(darkModePreference = pref))
+            repository.updateProductQuickFields(product.id, stock = next)
+        }
+    }
+
+    fun adminDeleteProduct(product: ProductDoc) {
+        if (!_isAdmin.value) return
+        viewModelScope.launch {
+            repository.deleteProduct(product.id)
+                .onSuccess { _snackbarMessage.value = "Deleted '${product.name}'" }
+        }
+    }
+
+    fun adminUpdateOrderStatus(order: OrderDoc, step: Long, label: String) {
+        if (!_isAdmin.value) return
+        viewModelScope.launch {
+            repository.updateOrderStatus(order.id, step, label)
+                .onSuccess { _snackbarMessage.value = "Order ${order.orderCode} → $label" }
+                .onFailure { _snackbarMessage.value = "Failed to update order status" }
+        }
+    }
+
+    fun adminUpdateServiceStatus(booking: ServiceBookingDoc, status: String) {
+        if (!_isAdmin.value) return
+        viewModelScope.launch {
+            repository.updateServiceBookingStatus(booking.id, status)
+                .onSuccess { _snackbarMessage.value = "Booking ${booking.bookingCode} → $status" }
+        }
+    }
+
+    fun adminSaveCoupon(coupon: CouponDoc, onDone: () -> Unit) {
+        if (!_isAdmin.value) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.saveCoupon(coupon)
+                .onSuccess {
+                    _snackbarMessage.value = "Coupon ${coupon.code.uppercase()} published live!"
+                    onDone()
+                }
+                .onFailure { _snackbarMessage.value = "Could not save coupon" }
+            _isBusy.value = false
+        }
+    }
+
+    fun adminToggleCoupon(coupon: CouponDoc) {
+        if (!_isAdmin.value) return
+        viewModelScope.launch {
+            repository.toggleCouponActive(coupon.id, !coupon.active)
+        }
+    }
+
+    fun adminDeleteCoupon(coupon: CouponDoc) {
+        if (!_isAdmin.value) return
+        viewModelScope.launch {
+            repository.deleteCoupon(coupon.id)
+                .onSuccess { _snackbarMessage.value = "Removed coupon ${coupon.code}" }
         }
     }
 }

@@ -1,20 +1,12 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +20,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -46,125 +37,52 @@ enum class ProductArtKey {
 @Composable
 fun ProductStudioArtwork(
     artKey: ProductArtKey,
-    modifier: Modifier = Modifier,
-    isAnimated: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val bgPair = artBackgroundFor(artKey)
-    val spatial = LocalSpatial4D.current
-    val floatOffset = if (isAnimated) {
-        val infinite = rememberInfiniteTransition(label = "prod_float_${artKey.name}")
-        val phase by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "phase"
-        )
-        sin(phase)
-    } else {
-        sin(spatial.timePhase) * 0.25f
-    }
-
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color.White, bgPair.first, bgPair.second)
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.92f), bgPair.second)
-                ),
-                shape = RoundedCornerShape(16.dp)
-            ),
+            .clip(RoundedCornerShape(12.dp))
+            .background(bgPair.first),
         contentAlignment = Alignment.Center
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(7.dp)
+                .padding(6.dp)
         ) {
-            val parallaxX = spatial.tiltX * size.width * 0.055f
-            val parallaxY = spatial.tiltY * size.height * 0.045f
-
-            // Top-left luminous 4D specular studio dome reflection (moves opposite to tilt)
-            val domeCenter = Offset(
-                size.width * 0.28f - parallaxX * 1.8f,
-                size.height * 0.18f - parallaxY * 1.6f
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.78f), Color.Transparent),
-                    center = domeCenter,
-                    radius = size.width * 0.54f
-                ),
-                radius = size.width * 0.54f,
-                center = domeCenter
-            )
-
-            // 3D floating ceramic pedestal base (mid-back plane)
             drawOval(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.88f),
-                        Color(0xFFCCE2D0).copy(alpha = 0.52f)
-                    )
-                ),
-                topLeft = Offset(size.width * 0.14f - parallaxX * 0.35f, size.height * 0.73f),
-                size = Size(size.width * 0.72f, size.height * 0.20f)
+                color = Color(0xFF0A4D18).copy(alpha = 0.08f),
+                topLeft = Offset(size.width * 0.24f, size.height * 0.78f),
+                size = Size(size.width * 0.52f, size.height * 0.11f)
             )
-            drawOval(
-                color = Color.White.copy(alpha = 0.92f),
-                topLeft = Offset(size.width * 0.16f - parallaxX * 0.35f, size.height * 0.74f),
-                size = Size(size.width * 0.68f, size.height * 0.15f),
-                style = Stroke(width = 1.6f)
-            )
-
-            // Dynamic 4D directional contact shadow
-            val shadowScale = 1f - (floatOffset * 0.08f)
-            val shadowW = size.width * 0.52f * shadowScale
-            drawOval(
-                color = Color(0xFF0A4D18).copy(alpha = 0.14f * shadowScale),
-                topLeft = Offset((size.width - shadowW) / 2f - parallaxX * 0.8f, size.height * 0.77f),
-                size = Size(shadowW, size.height * 0.11f)
-            )
-
-            // Foreground 4D Subject (shifts forward with tilt + breathes vertically)
-            val dy = if (isAnimated) floatOffset * size.height * 0.055f else floatOffset * size.height * 0.02f
-            translate(left = parallaxX * 0.75f, top = dy + parallaxY * 0.55f - size.height * 0.03f) {
-                when (artKey) {
-                    ProductArtKey.ONION -> drawOnions()
-                    ProductArtKey.CURRY_LEAVES -> drawCurryLeaves()
-                    ProductArtKey.TOMATO -> drawTomatoes()
-                    ProductArtKey.POTATO -> drawPotatoes()
-                    ProductArtKey.BROCCOLI -> drawBroccoli()
-                    ProductArtKey.GREEN_CHILI -> drawGreenChili()
-                    ProductArtKey.APPLE -> drawApples()
-                    ProductArtKey.MANGO -> drawMangoes()
-                    ProductArtKey.BANANA -> drawBananas()
-                    ProductArtKey.POMEGRANATE -> drawPomegranate()
-                    ProductArtKey.DAHI -> drawDahiPouch()
-                    ProductArtKey.MILK -> drawMilkBottle()
-                    ProductArtKey.PANEER -> drawPaneerBlocks()
-                    ProductArtKey.EGGS -> drawEggs()
-                    ProductArtKey.BASMATI_RICE -> drawGrainBag(Color(0xFF1B5E20), Color(0xFFFDF8EC), Color(0xFFD9A32A))
-                    ProductArtKey.TOOR_DAL -> drawBowlOfLentils(Color(0xFFF5A623), Color(0xFFFFD166))
-                    ProductArtKey.ATTA -> drawGrainBag(Color(0xFF9C4212), Color(0xFFFFF3E0), Color(0xFFE68A2E))
-                    ProductArtKey.MUSTARD_OIL -> drawOilBottle()
-                    ProductArtKey.BIRYANI -> drawBiryaniHandi()
-                    ProductArtKey.PIZZA -> drawPizza()
-                    ProductArtKey.CHAAT -> drawChaatPlate()
-                    ProductArtKey.CAKE -> drawChocolateCake()
-                    ProductArtKey.COLD_COFFEE -> drawColdCoffee()
-                    ProductArtKey.COCONUT_WATER -> drawCoconut()
-                    ProductArtKey.WELLNESS_KIT -> drawWellnessBox()
-                    ProductArtKey.PAIN_BALM -> drawHerbalJar()
-                }
+            when (artKey) {
+                ProductArtKey.ONION -> drawOnions()
+                ProductArtKey.CURRY_LEAVES -> drawCurryLeaves()
+                ProductArtKey.TOMATO -> drawTomatoes()
+                ProductArtKey.POTATO -> drawPotatoes()
+                ProductArtKey.BROCCOLI -> drawBroccoli()
+                ProductArtKey.GREEN_CHILI -> drawGreenChili()
+                ProductArtKey.APPLE -> drawApples()
+                ProductArtKey.MANGO -> drawMangoes()
+                ProductArtKey.BANANA -> drawBananas()
+                ProductArtKey.POMEGRANATE -> drawPomegranate()
+                ProductArtKey.DAHI -> drawDahiPouch()
+                ProductArtKey.MILK -> drawMilkBottle()
+                ProductArtKey.PANEER -> drawPaneerBlocks()
+                ProductArtKey.EGGS -> drawEggs()
+                ProductArtKey.BASMATI_RICE -> drawGrainBag(Color(0xFF1B5E20), Color(0xFFFDF8EC), Color(0xFFD9A32A))
+                ProductArtKey.TOOR_DAL -> drawBowlOfLentils(Color(0xFFF5A623), Color(0xFFFFD166))
+                ProductArtKey.ATTA -> drawGrainBag(Color(0xFF9C4212), Color(0xFFFFF3E0), Color(0xFFE68A2E))
+                ProductArtKey.MUSTARD_OIL -> drawOilBottle()
+                ProductArtKey.BIRYANI -> drawBiryaniHandi()
+                ProductArtKey.PIZZA -> drawPizza()
+                ProductArtKey.CHAAT -> drawChaatPlate()
+                ProductArtKey.CAKE -> drawChocolateCake()
+                ProductArtKey.COLD_COFFEE -> drawColdCoffee()
+                ProductArtKey.COCONUT_WATER -> drawCoconut()
+                ProductArtKey.WELLNESS_KIT -> drawWellnessBox()
+                ProductArtKey.PAIN_BALM -> drawHerbalJar()
             }
         }
     }

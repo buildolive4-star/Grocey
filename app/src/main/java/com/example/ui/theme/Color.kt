@@ -2,47 +2,52 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Ultra-Luminous QuickKart 24 Emerald & Sunlit Organic Light Palette
-val EmeraldPrimary = Color(0xFF009933)
-val EmeraldVibrant = Color(0xFF0BB844)
-val EmeraldDeep = Color(0xFF046A24)
-val EmeraldHeaderTop = Color(0xFF057A29)
-val EmeraldHeaderMid = Color(0xFF0CA33B)
-val EmeraldHeaderBottom = Color(0xFF1EC454)
-val EmeraldContainerLight = Color(0xFFE6FAEC)
-val EmeraldContainerStrong = Color(0xFFC4F2D1)
-val OnEmeraldContainerLight = Color(0xFF044217)
+// Crisp Quick-Commerce Professional Palette (Blinkit / Instamart inspired)
+val EmeraldPrimary = Color(0xFF0C831F)
+val EmeraldVibrant = Color(0xFF149A29)
+val EmeraldDeep = Color(0xFF075E15)
+val EmeraldHeaderTop = Color(0xFF0A6B19)
+val EmeraldHeaderMid = Color(0xFF0C831F)
+val EmeraldHeaderBottom = Color(0xFF139428)
+val EmeraldContainerLight = Color(0xFFEAF7ED)
+val EmeraldContainerStrong = Color(0xFFC9EBD0)
+val OnEmeraldContainerLight = Color(0xFF064010)
 
-// Sunlit Mango Gold & Flash Deal Accents
-val SaffronGold = Color(0xFFFFA800)
-val SaffronBright = Color(0xFFFFC41F)
-val SaffronContainerLight = Color(0xFFFFF6DB)
-val OnSaffronContainerLight = Color(0xFF6A3D00)
+// Warm Gold & Flash Deal Accents
+val SaffronGold = Color(0xFFE69500)
+val SaffronBright = Color(0xFFF5A623)
+val SaffronContainerLight = Color(0xFFFFF7E0)
+val OnSaffronContainerLight = Color(0xFF664000)
 
-// Food / Spice Accent & Vivid Coral Badges
-val SpiceOrange = Color(0xFFFF5E1A)
-val SpiceOrangeDark = Color(0xFFB33200)
-val CoralRed = Color(0xFFFF3B4E)
-val CoralContainerLight = Color(0xFFFFEBEF)
+// Accent Badges
+val SpiceOrange = Color(0xFFEA580C)
+val SpiceOrangeDark = Color(0xFF9A3412)
+val CoralRed = Color(0xFFDC2626)
+val CoralContainerLight = Color(0xFFFEE2E2)
 
-// Crisp Pearl-Alabaster Luminous Light Surfaces & 3D Shadows
-val AlabasterBg = Color(0xFFF6FBF7)
+// Crisp Neutral Surfaces (High contrast, ultra-clean)
+val AlabasterBg = Color(0xFFF4F6F5)
 val PureWhiteSurface = Color(0xFFFFFFFF)
-val SoftMintSurfaceVariant = Color(0xFFECF7EF)
-val OutlineBotanical = Color(0xFFD6EAD9)
-val ShadowEmeraldTint = Color(0xFF0B8A30)
+val SoftMintSurfaceVariant = Color(0xFFEEF2F0)
+val OutlineBotanical = Color(0xFFE2E8E4)
+val ShadowEmeraldTint = Color(0xFF0D2412)
 val GlossyHighlightTop = Color(0xFFFFFFFF)
-val InkDark = Color(0xFF102015)
-val InkMuted = Color(0xFF536B5A)
+val InkDark = Color(0xFF111814)
+val InkMuted = Color(0xFF5D6B62)
 
-// Sleek Organic Dark Mode Palette
-val DarkForestBg = Color(0xFF0D140F)
-val DarkSurface = Color(0xFF141E17)
-val DarkSurfaceVariant = Color(0xFF1D2B21)
-val EmeraldDarkPrimary = Color(0xFF4ADE65)
-val OnEmeraldDark = Color(0xFF04320B)
-val EmeraldDarkContainer = Color(0xFF12461C)
-val OnEmeraldDarkContainer = Color(0xFFC6F9CE)
-val DarkOutline = Color(0xFF2B3D30)
-val DarkInk = Color(0xFFEAF3EC)
-val DarkInkMuted = Color(0xFFA0B3A5)
+// Admin Slate Accent
+val AdminIndigo = Color(0xFF1E293B)
+val AdminBlue = Color(0xFF2563EB)
+val AdminBlueSoft = Color(0xFFEFF6FF)
+
+// Sleek Dark Mode Palette
+val DarkForestBg = Color(0xFF0E1310)
+val DarkSurface = Color(0xFF161D18)
+val DarkSurfaceVariant = Color(0xFF1F2A22)
+val EmeraldDarkPrimary = Color(0xFF4ADE80)
+val OnEmeraldDark = Color(0xFF052E10)
+val EmeraldDarkContainer = Color(0xFF133A1D)
+val OnEmeraldDarkContainer = Color(0xFFBBF7D0)
+val DarkOutline = Color(0xFF2A372E)
+val DarkInk = Color(0xFFECF3EE)
+val DarkInkMuted = Color(0xFF9FB0A5)
