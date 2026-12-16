@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -32,6 +34,39 @@ enum class ProductArtKey {
     BASMATI_RICE, TOOR_DAL, ATTA, MUSTARD_OIL,
     BIRYANI, PIZZA, CHAAT, CAKE,
     COLD_COFFEE, COCONUT_WATER, WELLNESS_KIT, PAIN_BALM
+}
+
+@Composable
+fun ProductMediaThumbnail(
+    imageUrl: String?,
+    artKey: ProductArtKey,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    if (!imageUrl.isNullOrBlank()) {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(artBackgroundFor(artKey).first),
+            contentAlignment = Alignment.Center
+        ) {
+            ProductStudioArtwork(
+                artKey = artKey,
+                modifier = Modifier.fillMaxSize()
+            )
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        ProductStudioArtwork(
+            artKey = artKey,
+            modifier = modifier
+        )
+    }
 }
 
 @Composable

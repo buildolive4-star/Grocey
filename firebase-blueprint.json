@@ -19,6 +19,7 @@
         "popular": { "type": "boolean" },
         "flashDeal": { "type": "boolean" },
         "organic": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 600 },
         "originNote": { "type": "string", "maxLength": 180 },
         "shelfLife": { "type": "string", "maxLength": 180 },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -132,6 +133,7 @@
         "price": { "type": "integer", "minimum": 1, "maximum": 100000 },
         "mrp": { "type": "integer", "minimum": 1, "maximum": 100000 },
         "artKey": { "type": "string", "maxLength": 40 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
         "quantity": { "type": "integer", "minimum": 1, "maximum": 50 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

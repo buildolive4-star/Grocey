@@ -4,12 +4,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -22,6 +29,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -38,8 +46,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -99,6 +111,10 @@ private fun QuickKartRoot() {
 private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val appRole = BuildConfig.APP_ROLE
+    val isUserOnlyBuild = appRole == "USER"
+    val isAdminOnlyBuild = appRole == "ADMIN"
+
     val repository = remember(context.applicationContext) {
         QuickKartFirestoreRepository.create(context.applicationContext)
     }
@@ -147,7 +163,50 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
         }
     }
 
-    if (panelMode == AppPanelMode.ADMIN && isAdmin) {
+    // Standalone Admin APK: gate strictly on verified admin account
+    if (isAdminOnlyBuild) {
+        if (!isAdmin) {
+            Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(pad)
+                        .padding(28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AdminPanelSettings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(64.dp)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "Admin Account Required",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Signed in as ${vm.userEmail}.\nPlease sign in with an authorized QuickKart Store Admin Google account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Button(
+                        onClick = { scope.launch { GoogleAuthManager.signOut(context) } },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.height(50.dp)
+                    ) {
+                        Text("Switch Google Account", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            return
+        }
+
         AdminPanelScreen(
             adminEmail = vm.userEmail,
             activeTab = adminTab,
@@ -157,9 +216,11 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
             serviceBookings = adminBookings,
             coupons = adminCoupons,
             isBusy = isBusy,
+            canSwitchToUserMode = false,
             snackbarHostState = snackbarHostState,
             onSelectTab = vm::selectAdminTab,
-            onSwitchToUserMode = { vm.switchPanelMode(AppPanelMode.USER) },
+            onSwitchToUserMode = {},
+            onSignOut = { scope.launch { GoogleAuthManager.signOut(context) } },
             onSeedCatalog = vm::adminSeedCatalog,
             onSaveProduct = vm::adminSaveProduct,
             onToggleProductActive = vm::adminToggleProductActive,
@@ -173,6 +234,38 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
         )
         return
     }
+
+    // Combined mode (AI Studio preview): allow verified admins to switch into Admin Panel
+    if (!isUserOnlyBuild && panelMode == AppPanelMode.ADMIN && isAdmin) {
+        AdminPanelScreen(
+            adminEmail = vm.userEmail,
+            activeTab = adminTab,
+            metrics = adminMetrics,
+            products = adminProducts,
+            orders = adminOrders,
+            serviceBookings = adminBookings,
+            coupons = adminCoupons,
+            isBusy = isBusy,
+            canSwitchToUserMode = true,
+            snackbarHostState = snackbarHostState,
+            onSelectTab = vm::selectAdminTab,
+            onSwitchToUserMode = { vm.switchPanelMode(AppPanelMode.USER) },
+            onSignOut = { scope.launch { GoogleAuthManager.signOut(context) } },
+            onSeedCatalog = vm::adminSeedCatalog,
+            onSaveProduct = vm::adminSaveProduct,
+            onToggleProductActive = vm::adminToggleProductActive,
+            onAdjustStock = vm::adminAdjustStock,
+            onDeleteProduct = vm::adminDeleteProduct,
+            onUpdateOrderStatus = vm::adminUpdateOrderStatus,
+            onUpdateServiceStatus = vm::adminUpdateServiceStatus,
+            onSaveCoupon = vm::adminSaveCoupon,
+            onToggleCoupon = vm::adminToggleCoupon,
+            onDeleteCoupon = vm::adminDeleteCoupon
+        )
+        return
+    }
+
+    val showAdminShortcuts = !isUserOnlyBuild && isAdmin
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -274,7 +367,7 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
                         cartQuantities = cartQuantities,
                         wishlistIds = wishlistIds,
                         selectedAddress = selectedAddress,
-                        isAdmin = isAdmin,
+                        isAdmin = showAdminShortcuts,
                         isBusy = isBusy,
                         onOpenAddressSheet = { showAddressSheet = true },
                         onOpenSearch = { showSearchOverlay = true },
@@ -321,7 +414,7 @@ private fun AuthenticatedQuickKartApp(user: FirebaseUser) {
                     UserTab.ACCOUNT -> AccountScreen(
                         displayName = vm.displayName,
                         email = vm.userEmail,
-                        isAdmin = isAdmin,
+                        isAdmin = showAdminShortcuts,
                         ordersCount = userOrders.size,
                         wishlistCount = wishlistIds.size,
                         addressesCount = addresses.size,

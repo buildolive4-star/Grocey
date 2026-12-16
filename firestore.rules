@@ -54,7 +54,7 @@ service cloud.firestore {
           'name', 'subtitle', 'category', 'artKey', 'unitLabel',
           'price', 'mrp', 'stock', 'rating', 'ratingCount',
           'active', 'popular', 'flashDeal', 'organic',
-          'originNote', 'shelfLife', 'createdAt', 'updatedAt'
+          'imageUrl', 'originNote', 'shelfLife', 'createdAt', 'updatedAt'
         ]) &&
         isNonEmptyString(data.name, 120) &&
         data.subtitle is string && data.subtitle.size() <= 200 &&
@@ -73,6 +73,7 @@ service cloud.firestore {
         data.popular is bool &&
         data.flashDeal is bool &&
         data.organic is bool &&
+        isOptionalString(data, 'imageUrl', 600) &&
         isOptionalString(data, 'originNote', 180) &&
         isOptionalString(data, 'shelfLife', 180) &&
         isValidTimestamp(data.createdAt) &&
@@ -191,7 +192,7 @@ service cloud.firestore {
           'productId', 'productName', 'unitLabel', 'price', 'mrp', 'artKey', 'quantity', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'productId', 'productName', 'unitLabel', 'price', 'mrp', 'artKey', 'quantity', 'updatedAt'
+          'productId', 'productName', 'unitLabel', 'price', 'mrp', 'artKey', 'imageUrl', 'quantity', 'updatedAt'
         ]) &&
         isNonEmptyString(data.productId, 128) &&
         isNonEmptyString(data.productName, 120) &&
@@ -199,6 +200,7 @@ service cloud.firestore {
         data.price is int && data.price >= 1 && data.price <= 100000 &&
         data.mrp is int && data.mrp >= data.price && data.mrp <= 100000 &&
         isNonEmptyString(data.artKey, 40) &&
+        isOptionalString(data, 'imageUrl', 600) &&
         data.quantity is int && data.quantity >= 1 && data.quantity <= 50 &&
         isValidTimestamp(data.updatedAt);
     }

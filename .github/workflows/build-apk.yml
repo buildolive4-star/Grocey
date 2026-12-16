@@ -1,4 +1,4 @@
-name: Build & Download QuickKart 24 APK
+name: Build & Download QuickKart User + Admin APKs
 
 on:
   push:
@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 jobs:
-  build-apk:
-    name: Build Android APK
+  build-apks:
+    name: Build User APK & Admin APK
     runs-on: ubuntu-latest
 
     steps:
@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Accept Android SDK Licenses & Verify Platform
+      - name: Accept Android SDK Licenses
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -39,18 +39,15 @@ jobs:
         with:
           gradle-version: 9.3.1
 
-      - name: Validate & Prepare .env, google-services.json, and debug.keystore
+      - name: Validate & Prepare google-services.json and debug.keystore
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           set -e
-          if [ ! -f ".env" ] && [ -f ".env.example" ]; then
-            cp .env.example .env
-          fi
 
-          # 1. Safely restore & validate app/google-services.json (only overwrite if valid JSON matching package + OAuth client)
+          # 1. Safely restore & validate app/google-services.json
           python3 - <<'PYEOF'
           import base64, json, os
 
@@ -64,12 +61,10 @@ jobs:
               if not raw:
                   return None
               cleaned = raw.strip().strip("`").strip()
-              # Try raw JSON first
               try:
                   return json.loads(cleaned)
               except Exception:
                   pass
-              # Try base64-decoded JSON
               try:
                   decoded = base64.b64decode("".join(cleaned.split())).decode("utf-8")
                   return json.loads(decoded)
@@ -86,8 +81,7 @@ jobs:
                   pkg = c.get("client_info", {}).get("android_client_info", {}).get("package_name")
                   if pkg == "com.aistudio.quickkart.vqrmzx":
                       oauths = c.get("oauth_client", [])
-                      has_web = any(o.get("client_type") == 3 for o in oauths)
-                      if has_web:
+                      if any(o.get("client_type") == 3 for o in oauths):
                           return True
               return False
 
@@ -97,22 +91,20 @@ jobs:
               if parsed and is_valid_gs(parsed):
                   with open(target, "w", encoding="utf-8") as f:
                       json.dump(parsed, f, indent=2)
-                  print(f"Using validated app/google-services.json from secret {name} (project: {parsed.get('project_info', {}).get('project_id')})")
+                  print(f"Using validated app/google-services.json from secret {name}")
                   applied = True
                   break
               elif val:
-                  print(f"Warning: secret {name} was missing package com.aistudio.quickkart.vqrmzx or Web OAuth client; keeping repository app/google-services.json")
+                  print(f"Warning: secret {name} invalid or missing Web OAuth client; keeping repository app/google-services.json")
 
           if not applied:
               if os.path.exists(target):
-                  with open(target, "r", encoding="utf-8") as f:
-                      repo_data = json.load(f)
-                  print(f"Using repository app/google-services.json (project: {repo_data.get('project_info', {}).get('project_id')})")
+                  print("Using repository app/google-services.json")
               else:
-                  raise SystemExit("ERROR: app/google-services.json not found in repo or valid secrets!")
+                  raise SystemExit("ERROR: app/google-services.json missing!")
           PYEOF
 
-          # 2. Safely restore & verify debug.keystore with keytool so SHA-1 matches Firebase
+          # 2. Safely restore & verify debug.keystore with keytool
           KEYSTORE_OK=0
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             CLEAN_B64=$(printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\n\r `' )
@@ -121,8 +113,6 @@ jobs:
                 cp /tmp/secret_debug.keystore debug.keystore
                 KEYSTORE_OK=1
                 echo "Verified debug.keystore restored from DEBUG_KEYSTORE_BASE64 secret"
-              else
-                echo "Warning: DEBUG_KEYSTORE_BASE64 secret did not pass keytool check; falling back to repository debug.keystore.base64"
               fi
             fi
             rm -f /tmp/secret_debug.keystore
@@ -139,7 +129,6 @@ jobs:
           fi
 
           if [ "$KEYSTORE_OK" -eq 0 ]; then
-            echo "Generating fallback debug.keystore"
             rm -f debug.keystore
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -154,38 +143,69 @@ jobs:
 
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
-      - name: Build Debug APK
+      - name: Build QuickKart USER APK (No Admin Key Embedded)
         run: |
+          set -e
+          printf 'IMGBB_API_KEY=MY_IMGBB_API_KEY\n' > .env
+          mkdir -p dist
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            ./gradlew :app:assembleDebug -PappMode=USER --no-daemon --no-configuration-cache --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            gradle :app:assembleDebug -PappMode=USER --no-daemon --no-configuration-cache --stacktrace
           fi
+          cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-User.apk
+          ls -lh dist/QuickKart-User.apk
 
-      - name: Prepare downloadable APK file
+      - name: Build QuickKart ADMIN APK (With ImgBB Photo Upload)
+        env:
+          IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
         run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-24.apk
-          ls -lh dist/QuickKart-24.apk
+          set -e
+          if [ -n "$IMGBB_API_KEY" ]; then
+            printf 'IMGBB_API_KEY=%s\n' "$IMGBB_API_KEY" > .env
+            echo "Injected IMGBB_API_KEY secret into Admin APK build"
+          else
+            printf 'IMGBB_API_KEY=MY_IMGBB_API_KEY\n' > .env
+            echo "Warning: IMGBB_API_KEY secret not set; Admin photo upload will use placeholder"
+          fi
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug -PappMode=ADMIN --no-daemon --no-configuration-cache --stacktrace
+          else
+            gradle :app:assembleDebug -PappMode=ADMIN --no-daemon --no-configuration-cache --stacktrace
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-Admin.apk
+          ls -lh dist/QuickKart-Admin.apk
+          rm -f .env
 
-      - name: Upload APK Artifact (Download from Actions tab)
+      - name: Upload User APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QuickKart-24-APK
-          path: dist/QuickKart-24.apk
+          name: QuickKart-User-APK
+          path: dist/QuickKart-User.apk
           retention-days: 30
 
-      - name: Publish Latest APK to GitHub Releases
+      - name: Upload Admin APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickKart-Admin-APK
+          path: dist/QuickKart-Admin.apk
+          retention-days: 30
+
+      - name: Publish Both APKs to GitHub Releases
         uses: softprops/action-gh-release@v2
         continue-on-error: true
         with:
           tag_name: latest-apk
-          name: QuickKart 24 (Latest Android APK)
+          name: QuickKart 24 (User & Admin APKs)
           body: |
-            Installable Android APK for **QuickKart 24** built automatically via GitHub Actions.
-            Download `QuickKart-24.apk` below and install it on your Android device.
-          files: dist/QuickKart-24.apk
+            Separate downloadable Android APKs built automatically via GitHub Actions:
+            - **`QuickKart-User.apk`** — Customer Grocery & Home Services App (Cash on Delivery)
+            - **`QuickKart-Admin.apk`** — Store Owner Admin Panel (Live Orders, Inventory & ImgBB Photo Upload)
+          files: |
+            dist/QuickKart-User.apk
+            dist/QuickKart-Admin.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -75,6 +75,8 @@ fun AuthScreen() {
         isLoading = false
     }
 
+    val isAdminOnlyBuild = com.example.BuildConfig.APP_ROLE == "ADMIN"
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -87,7 +89,11 @@ fun AuthScreen() {
                 .height(310.dp)
                 .background(
                     Brush.verticalGradient(
-                        listOf(EmeraldDeep, EmeraldPrimary)
+                        if (isAdminOnlyBuild) {
+                            listOf(Color(0xFF0F172A), Color(0xFF1E293B))
+                        } else {
+                            listOf(EmeraldDeep, EmeraldPrimary)
+                        }
                     )
                 )
         )
@@ -122,14 +128,18 @@ fun AuthScreen() {
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "QuickKart 24",
+                    text = if (isAdminOnlyBuild) "QuickKart Admin" else "QuickKart 24",
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "12-Minute Groceries & Home Services",
+                    text = if (isAdminOnlyBuild) {
+                        "Live Store, Inventory & Order Control"
+                    } else {
+                        "12-Minute Groceries & Home Services"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.88f)
                 )

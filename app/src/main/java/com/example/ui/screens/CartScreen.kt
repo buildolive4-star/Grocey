@@ -53,7 +53,7 @@ import com.example.data.firebase.AddressDoc
 import com.example.data.firebase.CartItemDoc
 import com.example.data.firebase.CouponDoc
 import com.example.ui.CartSummary
-import com.example.ui.components.ProductStudioArtwork
+import com.example.ui.components.ProductMediaThumbnail
 import com.example.ui.components.QuantityStepperPill
 import com.example.ui.theme.LocalQuickKartExtras
 
@@ -73,7 +73,7 @@ fun CartScreen(
 ) {
     val extras = LocalQuickKartExtras.current
     var couponInput by remember { mutableStateOf("") }
-    var selectedPayment by remember { mutableStateOf("UPI") }
+    val selectedPayment = "Cash on Delivery"
     var selectedSlot by remember { mutableStateOf("Express · 12–18 mins") }
 
     if (cartSummary.items.isEmpty()) {
@@ -173,8 +173,10 @@ fun CartScreen(
                     modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ProductStudioArtwork(
+                    ProductMediaThumbnail(
+                        imageUrl = item.imageUrl,
                         artKey = item.artKeyEnum,
+                        contentDescription = item.productName,
                         modifier = Modifier.size(62.dp)
                     )
                     Spacer(Modifier.width(12.dp))
@@ -363,15 +365,32 @@ fun CartScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Payments, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Payment Method", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Payment Mode", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("UPI", "Cash on Delivery", "Card").forEach { method ->
-                            FilterChip(
-                                selected = selectedPayment == method,
-                                onClick = { selectedPayment = method },
-                                label = { Text(method, style = MaterialTheme.typography.labelSmall) }
-                            )
+                    Surface(
+                        color = extras.savingsGreenBg,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Cash on Delivery (COD)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = extras.savingsGreenText
+                                )
+                                Text(
+                                    text = "Pay cash comfortably when your order arrives at your doorstep",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extras.savingsGreenText.copy(alpha = 0.85f)
+                                )
+                            }
                         }
                     }
                 }
@@ -437,7 +456,7 @@ fun CartScreen(
                             )
                         } else {
                             Text(
-                                text = "Place Order · ₹${cartSummary.grandTotal}",
+                                text = "Place COD Order · ₹${cartSummary.grandTotal}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold
                             )

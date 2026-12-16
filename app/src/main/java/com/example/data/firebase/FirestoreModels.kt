@@ -29,6 +29,7 @@ data class ProductDoc(
     val popular: Boolean = false,
     val flashDeal: Boolean = false,
     val organic: Boolean = false,
+    val imageUrl: String? = null,
     val originNote: String? = null,
     val shelfLife: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
@@ -63,6 +64,7 @@ data class ProductDoc(
         put("popular", popular)
         put("flashDeal", flashDeal)
         put("organic", organic)
+        imageUrl?.trim()?.take(600)?.takeIf { it.isNotEmpty() }?.let { put("imageUrl", it) }
         originNote?.trim()?.take(180)?.takeIf { it.isNotEmpty() }?.let { put("originNote", it) }
         shelfLife?.trim()?.take(180)?.takeIf { it.isNotEmpty() }?.let { put("shelfLife", it) }
         put("createdAt", FieldValue.serverTimestamp())
@@ -86,6 +88,7 @@ data class ProductDoc(
         put("popular", popular)
         put("flashDeal", flashDeal)
         put("organic", organic)
+        imageUrl?.trim()?.take(600)?.takeIf { it.isNotEmpty() }?.let { put("imageUrl", it) }
         originNote?.trim()?.take(180)?.takeIf { it.isNotEmpty() }?.let { put("originNote", it) }
         shelfLife?.trim()?.take(180)?.takeIf { it.isNotEmpty() }?.let { put("shelfLife", it) }
         put("updatedAt", FieldValue.serverTimestamp())
@@ -240,6 +243,7 @@ data class CartItemDoc(
     val price: Long = 1L,
     val mrp: Long = 1L,
     val artKey: String = ProductArtKey.ONION.name,
+    val imageUrl: String? = null,
     val quantity: Long = 1L,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -249,19 +253,18 @@ data class CartItemDoc(
     val artKeyEnum: ProductArtKey
         get() = ProductArtKey.entries.firstOrNull { it.name == artKey } ?: ProductArtKey.ONION
 
-    fun toWriteMap(): Map<String, Any> {
+    fun toWriteMap(): Map<String, Any> = buildMap {
         val safePrice = price.coerceIn(1L, 100000L)
         val safeMrp = mrp.coerceIn(safePrice, 100000L)
-        return mapOf(
-            "productId" to productId.trim().take(128),
-            "productName" to productName.trim().take(120),
-            "unitLabel" to unitLabel.trim().take(40).ifBlank { "1 pack" },
-            "price" to safePrice,
-            "mrp" to safeMrp,
-            "artKey" to artKeyEnum.name,
-            "quantity" to quantity.coerceIn(1L, 50L),
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
+        put("productId", productId.trim().take(128))
+        put("productName", productName.trim().take(120))
+        put("unitLabel", unitLabel.trim().take(40).ifBlank { "1 pack" })
+        put("price", safePrice)
+        put("mrp", safeMrp)
+        put("artKey", artKeyEnum.name)
+        imageUrl?.trim()?.take(600)?.takeIf { it.isNotEmpty() }?.let { put("imageUrl", it) }
+        put("quantity", quantity.coerceIn(1L, 50L))
+        put("updatedAt", FieldValue.serverTimestamp())
     }
 }
 

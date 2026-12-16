@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.catalog.QuickKartCatalog
 import com.example.data.firebase.AddressDoc
 import com.example.data.firebase.CartItemDoc
@@ -78,7 +79,9 @@ class QuickKartViewModel(
     private val _isAdmin = MutableStateFlow(user.isVerifiedBootstrapAdmin())
     val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
-    private val _panelMode = MutableStateFlow(AppPanelMode.USER)
+    private val _panelMode = MutableStateFlow(
+        if (BuildConfig.APP_ROLE == "ADMIN") AppPanelMode.ADMIN else AppPanelMode.USER
+    )
     val panelMode: StateFlow<AppPanelMode> = _panelMode.asStateFlow()
 
     private val _currentTab = MutableStateFlow(UserTab.HOME)
@@ -411,7 +414,7 @@ class QuickKartViewModel(
             discountAmount = summary.couponDiscount.toLong(),
             deliveryFee = (summary.deliveryFee + summary.handlingFee).toLong(),
             grandTotal = summary.grandTotal.toLong(),
-            paymentMethod = paymentMethod,
+            paymentMethod = "Cash on Delivery",
             addressText = addrText,
             deliverySlot = deliverySlot,
             statusStep = 0L,

@@ -70,8 +70,10 @@ fun CrispProductCard(
                     .fillMaxWidth()
                     .height(112.dp)
             ) {
-                ProductStudioArtwork(
+                ProductMediaThumbnail(
+                    imageUrl = product.imageUrl,
                     artKey = product.artKeyEnum,
+                    contentDescription = product.name,
                     modifier = Modifier.matchParentSize()
                 )
 

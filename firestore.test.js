@@ -73,7 +73,7 @@ function validOrder(uid, ts = pastDate()) {
     discountAmount: 0,
     deliveryFee: 19,
     grandTotal: 75,
-    paymentMethod: "UPI",
+    paymentMethod: "Cash on Delivery",
     addressText: "Flat 402, Green Park",
     deliverySlot: "Express 12-18 mins",
     statusStep: 0,
@@ -164,11 +164,18 @@ test("Verified admins manage products & coupons; regular and spoofed users are d
     adminDb.doc("products/veg_extra").set({ ...validProduct(ts), id: "veg_extra" })
   );
 
-  // Admin can update price/stock preserving createdAt; cannot mutate createdAt
+  // Admin can update price/stock/imageUrl preserving createdAt; cannot mutate createdAt or exceed URL length
   await assertSucceeds(
     adminDb.doc("products/veg_onion").update({
       price: 30,
       stock: 90,
+      imageUrl: "https://i.ibb.co/sample/red-onion.jpg",
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertFails(
+    adminDb.doc("products/veg_onion").update({
+      imageUrl: "https://i.ibb.co/" + "a".repeat(605),
       updatedAt: pastDate(1000),
     })
   );
@@ -307,7 +314,21 @@ test("Private user profile, addresses, cart, and wishlist are strictly owner-iso
       price: 28,
       mrp: 33,
       artKey: "ONION",
+      imageUrl: "https://i.ibb.co/sample/red-onion.jpg",
       quantity: 2,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    aliceDb.doc(`users/${ALICE_UID}/cart/veg_bad_img`).set({
+      productId: "veg_bad_img",
+      productName: "Red Onion (Pyaz)",
+      unitLabel: "500 g",
+      price: 28,
+      mrp: 33,
+      artKey: "ONION",
+      imageUrl: "https://i.ibb.co/" + "x".repeat(605),
+      quantity: 1,
       updatedAt: ts,
     })
   );

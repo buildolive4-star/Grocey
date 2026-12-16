@@ -317,6 +317,7 @@ class QuickKartFirestoreRepository(
                     price = product.price,
                     mrp = product.mrp,
                     artKey = product.artKey,
+                    imageUrl = product.imageUrl,
                     quantity = newQuantity.toLong().coerceIn(1L, 50L)
                 )
                 ref.set(item.toWriteMap()).await()

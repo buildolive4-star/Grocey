@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,27 +13,37 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,8 +51,11 @@ import androidx.compose.ui.unit.dp
 import com.example.data.firebase.CouponDoc
 import com.example.data.firebase.ProductDoc
 import com.example.data.model.ProductCategory
+import com.example.data.remote.ImgBbUploader
 import com.example.ui.components.ProductArtKey
+import com.example.ui.components.ProductMediaThumbnail
 import com.example.ui.components.ProductStudioArtwork
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,7 +65,10 @@ fun AdminProductEditorSheet(
     onSave: (ProductDoc, isNew: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isNew = existing == null
+
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var subtitle by remember { mutableStateOf(existing?.subtitle ?: "") }
     var unitLabel by remember { mutableStateOf(existing?.unitLabel ?: "500 g") }
@@ -57,10 +77,39 @@ fun AdminProductEditorSheet(
     var stockStr by remember { mutableStateOf(existing?.stock?.toString() ?: "50") }
     var category by remember { mutableStateOf(existing?.categoryEnum ?: ProductCategory.VEGETABLES) }
     var artKey by remember { mutableStateOf(existing?.artKeyEnum ?: ProductArtKey.ONION) }
+    var imageUrl by remember { mutableStateOf(existing?.imageUrl ?: "") }
+    var uploadingPhoto by remember { mutableStateOf(false) }
+    var uploadStatusMsg by remember { mutableStateOf<String?>(null) }
+    var uploadIsError by remember { mutableStateOf(false) }
+
     var active by remember { mutableStateOf(existing?.active ?: true) }
     var popular by remember { mutableStateOf(existing?.popular ?: true) }
     var flashDeal by remember { mutableStateOf(existing?.flashDeal ?: false) }
     var organic by remember { mutableStateOf(existing?.organic ?: false) }
+
+    // Zero-permission Android Photo Picker (Play Policy compliant)
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            uploadingPhoto = true
+            uploadStatusMsg = "Uploading photo to ImgBB…"
+            uploadIsError = false
+            scope.launch {
+                ImgBbUploader.uploadProductImage(context, uri)
+                    .onSuccess { uploadedUrl ->
+                        imageUrl = uploadedUrl
+                        uploadStatusMsg = "Photo uploaded live to ImgBB!"
+                        uploadIsError = false
+                    }
+                    .onFailure { err ->
+                        uploadStatusMsg = err.message ?: "Upload failed. Check internet & IMGBB_API_KEY."
+                        uploadIsError = true
+                    }
+                uploadingPhoto = false
+            }
+        }
+    }
 
     val shopCategories = remember { ProductCategory.entries.filter { it != ProductCategory.ALL } }
 
@@ -79,6 +128,102 @@ fun AdminProductEditorSheet(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
+
+            // ImgBB Product Photo Upload Section
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ProductMediaThumbnail(
+                            imageUrl = imageUrl.ifBlank { null },
+                            artKey = artKey,
+                            contentDescription = "Product preview",
+                            modifier = Modifier.size(72.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Product Photo (ImgBB Cloud)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    enabled = !uploadingPhoto,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.testTag("admin_upload_photo_btn")
+                                ) {
+                                    if (uploadingPhoto) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Uploading…", style = MaterialTheme.typography.labelMedium)
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Filled.CloudUpload,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (imageUrl.isBlank()) "Upload Photo" else "Change Photo",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
+                                if (imageUrl.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            imageUrl = ""
+                                            uploadStatusMsg = null
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.DeleteOutline,
+                                            contentDescription = "Remove photo",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (uploadStatusMsg != null) {
+                        Text(
+                            text = uploadStatusMsg ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (uploadIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = imageUrl,
+                        onValueChange = { imageUrl = it.take(600) },
+                        label = { Text("Image URL (auto-filled after ImgBB upload)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = name,
@@ -143,7 +288,7 @@ fun AdminProductEditorSheet(
                 }
             }
 
-            Text("Product Icon", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text("Fallback Studio Icon", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ProductArtKey.entries, key = { it.name }) { art ->
                     FilterChip(
@@ -176,6 +321,7 @@ fun AdminProductEditorSheet(
                         subtitle = subtitle.trim(),
                         category = category.name,
                         artKey = artKey.name,
+                        imageUrl = imageUrl.trim().takeIf { it.isNotEmpty() },
                         unitLabel = unitLabel.trim().ifBlank { "1 pack" },
                         price = price,
                         mrp = mrp,
@@ -187,7 +333,7 @@ fun AdminProductEditorSheet(
                     )
                     onSave(updated, isNew)
                 },
-                enabled = !isBusy && name.isNotBlank(),
+                enabled = !isBusy && !uploadingPhoto && name.isNotBlank(),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()

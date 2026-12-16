@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.firebase.CouponDoc
@@ -68,7 +69,7 @@ import com.example.data.firebase.ProductDoc
 import com.example.data.firebase.ServiceBookingDoc
 import com.example.ui.AdminMetrics
 import com.example.ui.AdminTab
-import com.example.ui.components.ProductStudioArtwork
+import com.example.ui.components.ProductMediaThumbnail
 import com.example.ui.theme.AdminBlue
 import com.example.ui.theme.AdminIndigo
 import com.example.ui.theme.LocalQuickKartExtras
@@ -88,9 +89,11 @@ fun AdminPanelScreen(
     serviceBookings: List<ServiceBookingDoc>,
     coupons: List<CouponDoc>,
     isBusy: Boolean,
+    canSwitchToUserMode: Boolean,
     snackbarHostState: SnackbarHostState,
     onSelectTab: (AdminTab) -> Unit,
     onSwitchToUserMode: () -> Unit,
+    onSignOut: () -> Unit,
     onSeedCatalog: () -> Unit,
     onSaveProduct: (ProductDoc, Boolean, () -> Unit) -> Unit,
     onToggleProductActive: (ProductDoc) -> Unit,
@@ -102,7 +105,7 @@ fun AdminPanelScreen(
     onToggleCoupon: (CouponDoc) -> Unit,
     onDeleteCoupon: (CouponDoc) -> Unit
 ) {
-    BackHandler(onBack = onSwitchToUserMode)
+    BackHandler(enabled = canSwitchToUserMode, onBack = onSwitchToUserMode)
 
     var showProductSheet by remember { mutableStateOf(false) }
     var editingProduct by remember { mutableStateOf<ProductDoc?>(null) }
@@ -146,25 +149,27 @@ fun AdminPanelScreen(
                     }
 
                     Surface(
-                        onClick = onSwitchToUserMode,
+                        onClick = if (canSwitchToUserMode) onSwitchToUserMode else onSignOut,
                         color = Color.White.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                        modifier = Modifier.testTag("admin_switch_to_store_btn")
+                        modifier = Modifier.testTag(
+                            if (canSwitchToUserMode) "admin_switch_to_store_btn" else "admin_sign_out_btn"
+                        )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Storefront,
-                                contentDescription = "Switch to User Panel",
+                                imageVector = if (canSwitchToUserMode) Icons.Filled.Storefront else Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = if (canSwitchToUserMode) "Switch to User Panel" else "Sign Out",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "User App",
+                                text = if (canSwitchToUserMode) "User App" else "Sign Out",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -592,8 +597,10 @@ private fun AdminCatalogManager(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            ProductStudioArtwork(
+                            ProductMediaThumbnail(
+                                imageUrl = prod.imageUrl,
                                 artKey = prod.artKeyEnum,
+                                contentDescription = prod.name,
                                 modifier = Modifier.size(54.dp)
                             )
                             Spacer(Modifier.width(12.dp))
