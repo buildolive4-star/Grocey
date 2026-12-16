@@ -1,14 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,12 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -31,33 +27,25 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Cake
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.FaceRetouchingNatural
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Fastfood
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocalGroceryStore
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.LocalPizza
+import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MedicalServices
-import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.SupportAgent
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,24 +53,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -91,18 +78,20 @@ import com.example.data.model.CartItemDetail
 import com.example.data.model.GroceryProduct
 import com.example.data.model.HomeService
 import com.example.data.model.ProductCategory
-import com.example.ui.components.Clay3DIconMedallion
+import com.example.ui.components.DualSplitPromoRow
 import com.example.ui.components.FlashDealCard
-import com.example.ui.components.Header4DAtmosphere
+import com.example.ui.components.FreshCartEmeraldBackdrop
+import com.example.ui.components.FreshCartTopBarRow
+import com.example.ui.components.GlossyGreenPillButton
+import com.example.ui.components.GlossyYellowPillButton
 import com.example.ui.components.Holographic4DCard
-import com.example.ui.components.LocalSpatial4D
+import com.example.ui.components.HomeQuickCategoryTiles
+import com.example.ui.components.OurServicesDittoSection
+import com.example.ui.components.PopularBrandsStrip
 import com.example.ui.components.ProductCard
-import com.example.ui.components.Tactile3DCard
-import com.example.ui.components.gentlePulseScale
-import com.example.ui.components.glossyShimmerSweep
+import com.example.ui.components.Sticker3DImage
 import com.example.ui.theme.LocalQuickKartExtras
 import kotlinx.coroutines.delay
-import kotlin.math.absoluteValue
 
 @Composable
 fun HomeScreen(
@@ -114,6 +103,7 @@ fun HomeScreen(
     wishlistIds: Set<String>,
     userRatings: Map<String, Int>,
     activeAddress: AddressEntity?,
+    userInitials: String,
     flashCountdownSec: Long,
     onSelectCategory: (ProductCategory) -> Unit,
     onOpenCategoryExplorer: (ProductCategory) -> Unit,
@@ -122,762 +112,383 @@ fun HomeScreen(
     onToggleWishlist: (String) -> Unit,
     onProductClick: (GroceryProduct) -> Unit,
     onBookService: (HomeService) -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenSearch: (String) -> Unit,
     onOpenAddressSheet: () -> Unit,
-    onOpenWishlistSheet: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenOrdersTab: () -> Unit,
+    onOpenAccountTab: () -> Unit,
     onApplyCoupon: (String) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val extras = LocalQuickKartExtras.current
-    val clipboard = LocalClipboardManager.current
-
-    val searchHints = remember {
-        listOf(
-            "Search \"fresh red onions\"",
-            "Search \"Hyderabadi chicken biryani\"",
-            "Search \"Ananda dahi & milk\"",
-            "Search \"online barber or mobile repair\""
-        )
-    }
-    var hintIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(2800L)
-            hintIndex = (hintIndex + 1) % searchHints.size
-        }
-    }
-
-    val filteredProducts = remember(products, selectedCategory) {
+    val hotDeals = remember(products) { products.filter { it.isFlashDeal } }
+    val filteredPopular = remember(products, selectedCategory) {
         if (selectedCategory == ProductCategory.ALL) products
         else products.filter { it.category == selectedCategory }
-    }
-    val flashProducts = remember(products) { products.filter { it.isFlashDeal } }
-
-    fun qtyFor(product: GroceryProduct, variantIdx: Int): Int {
-        val label = product.variants[variantIdx.coerceIn(0, product.variants.lastIndex)].label
-        return cartItems.firstOrNull { it.product.id == product.id && it.variant.label == label }?.quantity ?: 0
     }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 116.dp)
+        contentPadding = PaddingValues(bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Luminous Curved 3D Emerald Delivery Header with Animated Floating Bokeh Orbs
-        item(key = "header") {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = 14.dp,
-                        shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
-                        spotColor = extras.headerTop.copy(alpha = 0.35f)
-                    )
-                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(extras.headerTop, extras.headerMid, extras.headerBottom)
+        // 1. Page 2 Exact FreshCart Glossy Green Header + Location + QuickCart + Search Bar + Hero Carousel
+        item(key = "freshcart_hero_header") {
+            Box {
+                FreshCartEmeraldBackdrop(bottomCornerRadius = 30.dp) {
+                    Column(modifier = Modifier.padding(bottom = 14.dp)) {
+                        FreshCartTopBarRow(
+                            userInitials = userInitials,
+                            notificationCount = 3,
+                            onActionOrbClick = onOpenNotifications,
+                            onAvatarClick = onOpenAccountTab
                         )
-                    )
-            ) {
-                Header4DAtmosphere(modifier = Modifier.matchParentSize())
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        // Location Picker
+                        // Location Dropdown Pill + Glowing QuickCart ⚡ Pill (Page 2 exact!)
                         Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(onClick = onOpenAddressSheet)
-                                .padding(vertical = 4.dp, horizontal = 2.dp)
-                                .testTag("header_location_picker"),
-                            verticalAlignment = Alignment.CenterVertically
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Clay3DIconMedallion(
-                                icon = Icons.Filled.LocationOn,
-                                contentDescription = "Delivery location",
-                                tint = Color(0xFF1A1200),
-                                topColor = Color(0xFFFFE066),
-                                bottomColor = extras.saffron,
-                                shadowColor = Color(0xFF064A19),
-                                size = 40.dp,
-                                iconSize = 20.dp
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                onClick = onOpenAddressSheet,
+                                shape = CircleShape,
+                                color = Color(0xFF044F10).copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, Color(0xFF7CF77E).copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("location_selector_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Bolt,
-                                        contentDescription = null,
-                                        tint = Color(0xFFFFE57F),
-                                        modifier = Modifier.size(13.dp)
+                                        imageVector = Icons.Filled.LocationOn,
+                                        contentDescription = "Location",
+                                        tint = Color(0xFFFFEA38),
+                                        modifier = Modifier.size(16.dp)
                                     )
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
-                                        text = "EXPRESS IN 12–18 MINS",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = 0.6.sp
-                                        ),
-                                        color = Color(0xFFFFE57F)
-                                    )
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = activeAddress?.let { "${it.label} · ${it.houseAndStreet}" }
-                                            ?: "Select your location, UP",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        text = activeAddress?.let { "${it.label} - ${it.houseAndStreet}" }
+                                            ?: "Home - Flat 402, Gomti Nagar",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
+                                        modifier = Modifier.weight(1f)
                                     )
                                     Icon(
                                         imageVector = Icons.Filled.KeyboardArrowDown,
-                                        contentDescription = "Change address",
+                                        contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
-                        }
 
-                        Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(8.dp))
 
-                        // 3D Glossy Brand Pill + Wishlist Medallion
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.20f),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.32f))
+                            // Glowing QuickCart ⚡ Express Pill (Page 2 exact!)
+                            Box(
+                                modifier = Modifier
+                                    .shadow(8.dp, CircleShape, spotColor = Color(0xFF8CFF52))
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.horizontalGradient(listOf(Color(0xFF044C0E), Color(0xFF0B8A1E)))
+                                    )
+                                    .border(1.3.dp, Color(0xFF9BFF68), CircleShape)
+                                    .clickable {
+                                        onApplyCoupon("FREEDEL")
+                                        onShowMessage("QuickCart Express active · 12–15 min delivery!")
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .testTag("quickcart_express_pill")
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "QuickKart",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                        text = "QuickCart",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Black,
+                                            fontStyle = FontStyle.Italic
+                                        ),
                                         color = Color.White
                                     )
-                                    Spacer(Modifier.width(4.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.verticalGradient(listOf(Color(0xFFFFE066), extras.saffron))
-                                            )
-                                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                                    ) {
-                                        Text(
-                                            text = "24",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 10.sp
-                                            ),
-                                            color = Color(0xFF1A1400)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Surface(
-                                onClick = onOpenWishlistSheet,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("header_wishlist_btn"),
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.22f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                    Spacer(Modifier.width(3.dp))
                                     Icon(
-                                        imageVector = Icons.Filled.Favorite,
-                                        contentDescription = "Saved wishlist",
-                                        tint = if (wishlistIds.isNotEmpty()) Color(0xFFFF8A80) else Color.White,
-                                        modifier = Modifier.size(20.dp)
+                                        imageVector = Icons.Filled.Bolt,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFFEA38),
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
                         }
-                    }
 
-                    Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(10.dp))
 
-                    // Tactile Elevated Search Bar with Smooth Animated Rotating Hints
-                    Tactile3DCard(
-                        onClick = onOpenSearch,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("home_search_bar"),
-                        shape = RoundedCornerShape(16.dp),
-                        elevation = 8.dp
-                    ) {
-                        Row(
+                        // Rounded White Search Bar with Glossy Green "Filter" Pill (Pages 2 & 5 exact!)
+                        Surface(
+                            onClick = { onOpenSearch("") },
+                            shape = CircleShape,
+                            color = Color.White,
+                            shadowElevation = 8.dp,
+                            border = BorderStroke(1.2.dp, Color(0xFFD7F8DB)),
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp)
+                                .height(48.dp)
+                                .testTag("home_search_bar")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = "Search groceries and services",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            AnimatedContent(
-                                targetState = searchHints[hintIndex],
-                                transitionSpec = {
-                                    (slideInVertically { it / 2 } + fadeIn()) togetherWith
-                                        (slideOutVertically { -it / 2 } + fadeOut())
-                                },
-                                label = "search_hint_anim",
-                                modifier = Modifier.weight(1f)
-                            ) { hint ->
-                                Text(
-                                    text = hint,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(9.dp)
-                            ) {
-                                Text(
-                                    text = "FILTER",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    // 3D Floating Claymorphic Quick Category Orbs
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(end = 4.dp)
-                    ) {
-                        items(ProductCategory.entries) { cat ->
-                            val selected = cat == selectedCategory
-                            val colors = categoryClayColors(cat)
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                            Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { onSelectCategory(cat) }
-                                    .padding(horizontal = 3.dp, vertical = 4.dp)
-                                    .testTag("quick_cat_${cat.name}")
+                                    .fillMaxSize()
+                                    .padding(start = 14.dp, end = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Clay3DIconMedallion(
-                                    icon = categoryIcon(cat),
-                                    contentDescription = cat.title,
-                                    tint = if (selected) MaterialTheme.colorScheme.primary else Color.White,
-                                    topColor = if (selected) Color.White else colors.first,
-                                    bottomColor = if (selected) Color(0xFFE2F9E8) else colors.second,
-                                    shadowColor = Color(0xFF044217),
-                                    size = 50.dp,
-                                    iconSize = 23.dp,
-                                    isSelected = selected
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = "Search",
+                                    tint = Color(0xFF0B6B18),
+                                    modifier = Modifier.size(21.dp)
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = cat.shortTitle,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
-                                    ),
-                                    color = if (selected) Color(0xFFFFE57F) else Color.White.copy(alpha = 0.94f)
+                                    text = "Search \"Fresh Fruits, Vegetables...\"",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color(0xFF6B7F70),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                GlossyGreenPillButton(
+                                    text = "Filter",
+                                    leadingIcon = Icons.Filled.Tune,
+                                    onClick = { onOpenSearch("") },
+                                    height = 36.dp,
+                                    horizontalPadding = 12.dp,
+                                    fontSizeSp = 12f
                                 )
                             }
                         }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // 4D Hero Banner Carousel (Pages 2 & 5 slides!)
+                        FreshCartHeroCarousel(
+                            onShopOrganic = { onOpenCategoryExplorer(ProductCategory.VEGETABLES) },
+                            onShopFood = { onOpenCategoryExplorer(ProductCategory.FOOD_ZONE) },
+                            onApplyFirst50 = { onApplyCoupon("FIRST50") }
+                        )
                     }
                 }
             }
         }
 
-        // 2. Luminous Floating Store Status & WhatsApp Quick Order Pill
-        item(key = "status_strip") {
-            Spacer(Modifier.height(12.dp))
-            Tactile3DCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                elevation = 4.dp
-            ) {
+        // 2. 6-Item Horizontal Rounded-Square 3D Category Cards (Pages 2 & 5 exact!)
+        item(key = "quick_category_tiles") {
+            HomeQuickCategoryTiles(
+                selectedCategory = selectedCategory,
+                onSelectCategory = { cat ->
+                    if (selectedCategory == cat) onSelectCategory(ProductCategory.ALL)
+                    else onSelectCategory(cat)
+                },
+                onOpenAllCategories = { onOpenCategoryExplorer(ProductCategory.VEGETABLES) }
+            )
+        }
+
+        // 3. Dual Side-by-Side Promo Cards: Fast Delivery (Green) + Flat 50% OFF (Purple) (Page 2 exact!)
+        item(key = "dual_split_promos") {
+            DualSplitPromoRow(
+                onTrackOrderClick = onOpenOrdersTab,
+                onFruitsOfferClick = { onOpenCategoryExplorer(ProductCategory.FRUITS) }
+            )
+        }
+
+        // 4. Hot Deals Horizontal Rail (Page 2 exact!)
+        item(key = "hot_deals_section") {
+            Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .gentlePulseScale(0.85f, 1.25f)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
+                        Icon(
+                            imageVector = Icons.Filled.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = Color(0xFFFF4D1C),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Hot Deals",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "OPEN NOW · Aahana Organic",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Surface(
-                        onClick = {
-                            clipboard.setText(AnnotatedString("+91 9762694570"))
-                            onShowMessage("WhatsApp Order number copied: +91 9762694570")
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        val mins = (flashCountdownSec % 3600) / 60
+                        val secs = flashCountdownSec % 60
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFFFEFE6),
+                            border = BorderStroke(0.8.dp, Color(0xFFFFB085))
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.ContentCopy,
-                                contentDescription = "Copy WhatsApp Order number",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "WA: 9762694570",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                                text = String.format("Ends %02d:%02d", mins, secs),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 9.5.sp
+                                ),
+                                color = Color(0xFFD84315),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
+                    }
+                    Text(
+                        text = "View All →",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onOpenSearch("") }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(9.dp))
+
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    items(hotDeals, key = { "hot_${it.id}" }) { product ->
+                        val firstVar = product.variants.first()
+                        val qty = cartItems.firstOrNull {
+                            it.product.id == product.id && it.variant.label == firstVar.label
+                        }?.quantity ?: 0
+                        FlashDealCard(
+                            product = product,
+                            cartQuantity = qty,
+                            onAddOrIncrement = { onUpdateCart(product.id, firstVar.label, 1) },
+                            onDecrement = { onUpdateCart(product.id, firstVar.label, -1) },
+                            onClick = { onProductClick(product) }
+                        )
                     }
                 }
             }
         }
 
-        // 3. 3D Perspective Coverflow Studio Photography Hero Carousel
-        item(key = "hero_carousel") {
-            Spacer(Modifier.height(14.dp))
-            HeroPromoCarousel3D(
-                onApplyFirst50 = { onApplyCoupon("FIRST50") },
-                onExploreFood = { onOpenCategoryExplorer(ProductCategory.FOOD_ZONE) },
-                onBookBarber = { services.firstOrNull()?.let(onBookService) }
+        // 5. Popular Brands Strip (Page 2 exact!)
+        item(key = "popular_brands") {
+            PopularBrandsStrip(
+                onBrandClick = { term -> onOpenSearch(term) },
+                onViewAllClick = { onOpenSearch("") }
             )
         }
 
-        // 4. Lightning Deals with Pulsing Countdown Timer
-        item(key = "flash_deals") {
-            Spacer(Modifier.height(22.dp))
+        // 6. Popular Products Header + 2-Column Glossy Cards (Page 5 exact!)
+        item(key = "popular_products_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Filled.Bolt,
+                        imageVector = Icons.Filled.Eco,
                         contentDescription = null,
-                        tint = extras.saffron,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .gentlePulseScale(0.92f, 1.15f)
+                        tint = Color(0xFF14A827),
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Lightning Deals",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        text = if (selectedCategory == ProductCategory.ALL) "Popular Products"
+                        else selectedCategory.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
                         color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .shadow(4.dp, RoundedCornerShape(11.dp), spotColor = extras.saffron.copy(alpha = 0.4f))
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(extras.saffronSoft)
-                        .glossyShimmerSweep(durationMillis = 2600, shimmerAlpha = 0.4f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AccessTime,
-                            contentDescription = null,
-                            tint = extras.onSaffronSoft,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = formatCountdown(flashCountdownSec),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = extras.onSaffronSoft
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(flashProducts, key = { "flash_${it.id}" }) { product ->
-                    val defaultVariant = product.variants.first()
-                    val qty = cartItems.firstOrNull {
-                        it.product.id == product.id && it.variant.label == defaultVariant.label
-                    }?.quantity ?: 0
-                    FlashDealCard(
-                        product = product,
-                        cartQuantity = qty,
-                        onAddOrIncrement = { onUpdateCart(product.id, defaultVariant.label, 1) },
-                        onDecrement = { onUpdateCart(product.id, defaultVariant.label, -1) },
-                        onClick = { onProductClick(product) }
-                    )
-                }
-            }
-        }
-
-        // 5. Popular Products Header + 2-Column Tactile 3D Product Grid
-        item(key = "popular_header") {
-            Spacer(Modifier.height(22.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        text = if (selectedCategory == ProductCategory.ALL) "Popular Products" else selectedCategory.title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Fresh · Quality Checked · Tap Pack Size",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(10.dp)
+                    onClick = { onOpenCategoryExplorer(selectedCategory) },
+                    shape = CircleShape,
+                    color = Color(0xFFDDF9C9),
+                    border = BorderStroke(1.dp, Color(0xFF8BE269))
                 ) {
                     Text(
-                        text = "${filteredProducts.size} items",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        text = "${filteredPopular.size} items →",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = Color(0xFF0A6616),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
         }
 
-        val chunkedProducts = filteredProducts.chunked(2)
-        items(chunkedProducts.size, key = { "row_${selectedCategory.name}_$it" }) { rowIndex ->
-            val pair = chunkedProducts[rowIndex]
+        val rows = filteredPopular.take(8).chunked(2)
+        items(rows, key = { pair -> "pop_row_${pair.joinToString("_") { it.id }}" }) { pair ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                pair.forEach { product ->
-                    val vIdx = selectedVariants[product.id] ?: 0
-                    val variant = product.variants[vIdx.coerceIn(0, product.variants.lastIndex)]
+                pair.forEach { prod ->
+                    val vIdx = selectedVariants[prod.id] ?: 0
+                    val activeVariant = prod.variants[vIdx.coerceIn(0, prod.variants.lastIndex)]
+                    val qty = cartItems.firstOrNull {
+                        it.product.id == prod.id && it.variant.label == activeVariant.label
+                    }?.quantity ?: 0
                     ProductCard(
-                        product = product,
+                        product = prod,
                         selectedVariantIndex = vIdx,
-                        cartQuantity = qtyFor(product, vIdx),
-                        isWishlisted = wishlistIds.contains(product.id),
-                        userRating = userRatings[product.id],
-                        onSelectVariant = { onSelectVariant(product.id, it) },
-                        onAddOrIncrement = { onUpdateCart(product.id, variant.label, 1) },
-                        onDecrement = { onUpdateCart(product.id, variant.label, -1) },
-                        onToggleWishlist = { onToggleWishlist(product.id) },
-                        onCardClick = { onProductClick(product) },
+                        cartQuantity = qty,
+                        isWishlisted = wishlistIds.contains(prod.id),
+                        userRating = userRatings[prod.id],
+                        onSelectVariant = { onSelectVariant(prod.id, it) },
+                        onAddOrIncrement = { onUpdateCart(prod.id, activeVariant.label, 1) },
+                        onDecrement = { onUpdateCart(prod.id, activeVariant.label, -1) },
+                        onToggleWishlist = { onToggleWishlist(prod.id) },
+                        onCardClick = { onProductClick(prod) },
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (pair.size == 1) {
-                    Spacer(Modifier.weight(1f))
-                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 
-        // 6. Special Food Partner & Bakery 3D Tactile Showcase Banner
-        item(key = "food_partner_showcase") {
-            Spacer(Modifier.height(22.dp))
-            Tactile3DCard(
-                onClick = { onOpenCategoryExplorer(ProductCategory.FOOD_ZONE) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(24.dp),
-                elevation = 10.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_banner_food_1797396419481),
-                        contentDescription = "Special Food Partner Chicken Biryani, Pizza Zone and Street Food",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xEE1C0C05),
-                                        Color(0xBA471A06),
-                                        Color(0x18000000)
-                                    )
-                                )
-                            )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(extras.saffron)
-                                .glossyShimmerSweep(durationMillis = 2800, shimmerAlpha = 0.35f)
-                        ) {
-                            Text(
-                                text = "SPECIAL FOOD PARTNER",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color(0xFF1F1400),
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Biryani, Pizza Zone &\nStreet Food",
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color.White
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Freshly prepared · Hot delivery in 22 mins",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.90f)
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(
-                                onClick = { onOpenCategoryExplorer(ProductCategory.FOOD_ZONE) },
-                                color = Color.White,
-                                shape = RoundedCornerShape(11.dp),
-                                shadowElevation = 4.dp
-                            ) {
-                                Text(
-                                    text = "Order Hot Food →",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = extras.spiceAccentDark,
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                                )
-                            }
-                            Surface(
-                                onClick = { onOpenCategoryExplorer(ProductCategory.BAKERY) },
-                                color = Color.White.copy(alpha = 0.24f),
-                                shape = RoundedCornerShape(11.dp)
-                            ) {
-                                Text(
-                                    text = "Cakes",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 7. Doorstep Home Services ("Our Services") with 3D Clay Tiles
-        item(key = "doorstep_services") {
-            Spacer(Modifier.height(24.dp))
-            Tactile3DCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(26.dp),
-                elevation = 10.dp
-            ) {
-                Column {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(136.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_services_hero_1797396421506),
-                            contentDescription = "QuickKart Doorstep Home Services",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color(0xEB045218), Color(0x99097A28), Color(0x11000000))
-                                    )
-                                )
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "Our Services",
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color.White
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Verified 3D-rated experts right at\nyour doorstep · Same-day slots",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.92f)
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        services.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                pair.forEach { svc ->
-                                    ServiceTileCard3D(
-                                        service = svc,
-                                        onClick = { onBookService(svc) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 8. Shop by Category 3D Showcase + Luminous Promise Badges
-        item(key = "fresh_produce_showcase") {
-            Spacer(Modifier.height(24.dp))
-            Tactile3DCard(
-                onClick = { onOpenCategoryExplorer(ProductCategory.VEGETABLES) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(24.dp),
-                elevation = 8.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_cat_produce_1797396417786),
-                        contentDescription = "Farm fresh produce selection",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(96.dp)
-                            .shadow(6.dp, RoundedCornerShape(18.dp), spotColor = extras.cardShadowSpot)
-                            .clip(RoundedCornerShape(18.dp))
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Everything You Need, Delivered Faster!",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Browse all 8 aisles: Farm Veggies, Fruits, Dairy, Grocery, Food, Cakes & Meds.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Explore All Categories",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            PromiseBadgesRow()
+        // 7. Page 1 Exact "Our Services" Banner + 2x2 Glossy Service Cards + "Everything You Need" Footer Banner!
+        item(key = "our_services_ditto") {
+            OurServicesDittoSection(
+                services = services,
+                onBookService = onBookService,
+                onExploreAllCategories = { onOpenCategoryExplorer(ProductCategory.VEGETABLES) }
+            )
         }
     }
 }
 
 @Composable
-private fun HeroPromoCarousel3D(
-    onApplyFirst50: () -> Unit,
-    onExploreFood: () -> Unit,
-    onBookBarber: () -> Unit
+private fun FreshCartHeroCarousel(
+    onShopOrganic: () -> Unit,
+    onShopFood: () -> Unit,
+    onApplyFirst50: () -> Unit
 ) {
-    val extras = LocalQuickKartExtras.current
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { 4 })
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(pagerState) {
         while (true) {
-            delay(4200L)
-            val next = (pagerState.currentPage + 1) % 3
+            delay(4500L)
+            val next = (pagerState.currentPage + 1) % 4
             pagerState.animateScrollToPage(next)
         }
     }
@@ -885,74 +496,81 @@ private fun HeroPromoCarousel3D(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp),
             pageSpacing = 12.dp,
             modifier = Modifier.fillMaxWidth()
         ) { page ->
-            val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-            val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1f)
-            val scale = 1f - (absOffset * 0.08f)
-            val rotY = (pageOffset.coerceIn(-1f, 1f)) * -14f
-            val alpha = 1f - (absOffset * 0.22f)
+            when (page) {
+                // Slide 0: Page 2 Exact "100% Organic Fresh & Healthy Groceries"
+                0 -> HeroBannerSlide(
+                    badgeText = "100% Organic",
+                    headlineWhite = "Fresh & Healthy",
+                    headlineYellow = "Groceries",
+                    subtitle = "Delivered To Your Home",
+                    ctaText = "Shop Now",
+                    bgImageRes = R.drawable.img_hero_groceries_1797396418435,
+                    stickerRes = R.drawable.stk_fresh_basket,
+                    scrimColors = listOf(Color(0xEA034E0D), Color(0xBB0B7E19), Color(0x280B7E19)),
+                    onClick = onShopOrganic
+                )
 
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    rotationY = rotY
-                    this.alpha = alpha
-                    cameraDistance = 14f * density
-                }
-            ) {
-                when (page) {
-                    0 -> PromoSlideCard3D(
-                        imageRes = R.drawable.img_hero_groceries_1797396418435,
-                        badgeText = "GRAND OPENING OFFER",
-                        title = "Flat ₹50 OFF",
-                        subtitle = "On grocery orders of ₹499+ · Code: FIRST50",
-                        ctaText = "Apply FIRST50",
-                        scrimStart = Color(0xF0044F18),
-                        scrimMid = Color(0xB80A872E),
-                        onCtaClick = onApplyFirst50
-                    )
-                    1 -> PromoSlideCard3D(
-                        imageRes = R.drawable.img_banner_food_1797396419481,
-                        badgeText = "HOT KITCHEN EXPRESS",
-                        title = "Biryani & Pizza Zone",
-                        subtitle = "Freshly cooked hot meals delivered in 22 mins",
-                        ctaText = "Explore Menu",
-                        scrimStart = Color(0xF02B1105),
-                        scrimMid = Color(0xB885300F),
-                        onCtaClick = onExploreFood
-                    )
-                    else -> PromoSlideCard3D(
-                        imageRes = R.drawable.img_services_hero_1797396421506,
-                        badgeText = "DOORSTEP PROS",
-                        title = "Salon & Repairs",
-                        subtitle = "Online Barber, Beautician & Mobile Fix from ₹199",
-                        ctaText = "Book Slot",
-                        scrimStart = Color(0xF0044222),
-                        scrimMid = Color(0xB80A7340),
-                        onCtaClick = onBookBarber
-                    )
-                }
+                // Slide 1: Page 5 Exact "Fresh & Healthy Vegetables · Straight from Farm"
+                1 -> HeroBannerSlide(
+                    badgeText = "Farm Direct",
+                    headlineWhite = "Fresh & Healthy",
+                    headlineYellow = "Vegetables",
+                    subtitle = "Straight from Farm to Your Home",
+                    ctaText = "Shop Now",
+                    bgImageRes = R.drawable.img_cat_produce_1797396417786,
+                    stickerRes = R.drawable.stk_veggie_basket,
+                    scrimColors = listOf(Color(0xEA4A2504), Color(0xCC6B3A09), Color(0x331B5E20)),
+                    onClick = onShopOrganic
+                )
+
+                // Slide 2: Special Food Partner Biryani & Pizza
+                2 -> HeroBannerSlide(
+                    badgeText = "Hot Kitchen · 20 Min",
+                    headlineWhite = "Special Food",
+                    headlineYellow = "Biryani & Pizza",
+                    subtitle = "Piping hot meals at your doorstep",
+                    ctaText = "Order Hot",
+                    bgImageRes = R.drawable.img_banner_food_1797396419481,
+                    stickerRes = R.drawable.stk_15min_courier,
+                    scrimColors = listOf(Color(0xEE591202), Color(0xC2992708), Color(0x33B33A00)),
+                    onClick = onShopFood
+                )
+
+                // Slide 3: Grand Opening FIRST50 Offer
+                else -> HeroBannerSlide(
+                    badgeText = "Grand Opening",
+                    headlineWhite = "Flat ₹50 OFF",
+                    headlineYellow = "CODE: FIRST50",
+                    subtitle = "Apply instantly on orders above ₹499",
+                    ctaText = "Apply Now",
+                    bgImageRes = R.drawable.img_hero_groceries_1797396418435,
+                    stickerRes = R.drawable.stk_special_offer,
+                    scrimColors = listOf(Color(0xEE083B5E), Color(0xC40D6E48), Color(0x3318A83B)),
+                    onClick = onApplyFirst50
+                )
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
+        // Page indicator dots matching Pages 2 & 5 (green pill active dot + white dots)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(3) { idx ->
+            repeat(4) { idx ->
                 val active = pagerState.currentPage == idx
+                val color by animateColorAsState(
+                    targetValue = if (active) Color(0xFF9EFF4D) else Color.White.copy(alpha = 0.65f),
+                    label = "hero_dot_$idx"
+                )
                 Box(
                     modifier = Modifier
-                        .height(7.dp)
-                        .width(if (active) 24.dp else 7.dp)
+                        .height(6.dp)
+                        .width(if (active) 22.dp else 6.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (active) MaterialTheme.colorScheme.primary
-                            else extras.cardBorder
-                        )
+                        .background(color)
                 )
             }
         }
@@ -960,309 +578,138 @@ private fun HeroPromoCarousel3D(
 }
 
 @Composable
-private fun PromoSlideCard3D(
-    imageRes: Int,
+private fun HeroBannerSlide(
     badgeText: String,
-    title: String,
+    headlineWhite: String,
+    headlineYellow: String,
     subtitle: String,
     ctaText: String,
-    scrimStart: Color,
-    scrimMid: Color,
-    onCtaClick: () -> Unit
+    bgImageRes: Int,
+    stickerRes: Int,
+    scrimColors: List<Color>,
+    onClick: () -> Unit
 ) {
-    val extras = LocalQuickKartExtras.current
-    val spatial = LocalSpatial4D.current
-
     Holographic4DCard(
-        onClick = onCtaClick,
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        elevation = 10.dp,
+        borderColor = Color(0xFF8CFF78),
         modifier = Modifier
             .fillMaxWidth()
-            .height(186.dp),
-        shape = RoundedCornerShape(24.dp),
-        elevation = 12.dp,
-        tiltIntensity = 1.15f,
-        shimmerIntensity = 0.28f
+            .height(164.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Far 4D Parallax Backdrop Layer (overscaled + shifts opposite to device tilt)
             Image(
-                painter = painterResource(id = imageRes),
-                contentDescription = title,
+                painter = painterResource(id = bgImageRes),
+                contentDescription = headlineYellow,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = 1.14f
-                        scaleY = 1.14f
-                        translationX = -spatial.tiltX * 16.dp.toPx()
-                        translationY = -spatial.tiltY * 12.dp.toPx()
-                    }
+                modifier = Modifier.fillMaxSize()
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(scrimStart, scrimMid, Color(0x16000000))
-                        )
-                    )
+                    .background(Brush.horizontalGradient(scrimColors))
             )
-            // Near 4D Foreground Layer (floats forward with device tilt)
+            Sticker3DImage(
+                resId = stickerRes,
+                contentDescription = null,
+                floating = true,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 4.dp)
+                    .size(106.dp)
+            )
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        translationX = spatial.tiltX * 8.dp.toPx()
-                        translationY = spatial.tiltY * 6.dp.toPx()
-                    }
-                    .padding(18.dp),
+                    .fillMaxWidth(0.68f)
+                    .fillMaxHeight()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(extras.saffron)
-                        .glossyShimmerSweep(durationMillis = 2500, shimmerAlpha = 0.38f)
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF064C0F).copy(alpha = 0.85f),
+                    border = BorderStroke(0.9.dp, Color(0xFF88FF66))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.LocalOffer,
+                            imageVector = Icons.Filled.Eco,
                             contentDescription = null,
-                            tint = Color(0xFF1F1400),
+                            tint = Color(0xFF88FF66),
                             modifier = Modifier.size(12.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = badgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = Color(0xFF1F1400)
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp
+                            ),
+                            color = Color.White
                         )
                     }
                 }
-                Column(modifier = Modifier.fillMaxWidth(0.76f)) {
+
+                Column {
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = Color.White
+                        text = headlineWhite,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = Color.White,
+                        maxLines = 1
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = headlineYellow,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Black,
+                            fontStyle = FontStyle.Italic,
+                            fontSize = 25.sp
+                        ),
+                        color = Color(0xFFFFEA38),
+                        maxLines = 1
+                    )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.93f),
-                        maxLines = 2
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = Color.White.copy(alpha = 0.92f),
+                        maxLines = 1
                     )
                 }
-                Button(
-                    onClick = onCtaClick,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color(0xFF045218)
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
-                    contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text(
-                        text = ctaText,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
-                    )
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun ServiceTileCard3D(
-    service: HomeService,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val extras = LocalQuickKartExtras.current
-    val (clayTop, clayBottom) = when (service.id) {
-        "svc_barber" -> Color(0xFF34D369) to Color(0xFF058C30)
-        "svc_beautician" -> Color(0xFFFF7EB3) to Color(0xFFE03177)
-        "svc_mobile" -> Color(0xFF56B4FF) to Color(0xFF1A73E8)
-        else -> Color(0xFFFFBE3B) to Color(0xFFE07B00)
-    }
-
-    Holographic4DCard(
-        onClick = onClick,
-        modifier = modifier.testTag("service_tile_${service.id}"),
-        shape = RoundedCornerShape(18.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        elevation = 7.dp,
-        tiltIntensity = 0.9f,
-        shimmerIntensity = 0.22f
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Clay3DIconMedallion(
-                    icon = serviceIcon(service.id),
-                    contentDescription = service.title,
-                    tint = Color.White,
-                    topColor = clayTop,
-                    bottomColor = clayBottom,
-                    size = 44.dp,
-                    iconSize = 21.dp
-                )
-                Surface(
-                    color = extras.saffronSoft,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = null,
-                            tint = extras.starAmber,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = "${service.rating}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = extras.onSaffronSoft
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = service.title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = service.subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "From ₹${service.startingPrice}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Book →",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
+                GlossyYellowPillButton(
+                    text = ctaText,
+                    onClick = onClick,
+                    height = 33.dp,
+                    horizontalPadding = 14.dp
                 )
             }
         }
     }
-}
-
-@Composable
-private fun PromiseBadgesRow() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        PromisePill(Icons.Filled.Bolt, "12-Min\nExpress", Color(0xFFFFBE3B), Color(0xFFE07B00), Modifier.weight(1f))
-        PromisePill(Icons.Filled.Verified, "Quality\nChecked", Color(0xFF34D369), Color(0xFF058C30), Modifier.weight(1f))
-        PromisePill(Icons.Filled.CheckCircle, "Instant\nRefund", Color(0xFF56B4FF), Color(0xFF1A73E8), Modifier.weight(1f))
-        PromisePill(Icons.Filled.SupportAgent, "24×7\nSupport", Color(0xFFFF7EB3), Color(0xFFE03177), Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun PromisePill(
-    icon: ImageVector,
-    label: String,
-    topColor: Color,
-    bottomColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Tactile3DCard(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        elevation = 5.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Clay3DIconMedallion(
-                icon = icon,
-                contentDescription = null,
-                tint = Color.White,
-                topColor = topColor,
-                bottomColor = bottomColor,
-                size = 34.dp,
-                iconSize = 17.dp
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = 13.sp
-            )
-        }
-    }
-}
-
-private fun categoryClayColors(cat: ProductCategory): Pair<Color, Color> = when (cat) {
-    ProductCategory.ALL -> Color(0xFF34D369) to Color(0xFF0B8A30)
-    ProductCategory.VEGETABLES -> Color(0xFF4ADE80) to Color(0xFF15803D)
-    ProductCategory.FRUITS -> Color(0xFFFF7675) to Color(0xFFD63031)
-    ProductCategory.DAIRY -> Color(0xFF60A5FA) to Color(0xFF2563EB)
-    ProductCategory.GROCERY -> Color(0xFFFBBF24) to Color(0xFFD97706)
-    ProductCategory.FOOD_ZONE -> Color(0xFFFB923C) to Color(0xFFEA580C)
-    ProductCategory.BAKERY -> Color(0xFFF472B6) to Color(0xFFDB2777)
-    ProductCategory.BEVERAGES -> Color(0xFF2DD4BF) to Color(0xFF0D9488)
-    ProductCategory.MEDICINES -> Color(0xFFA78BFA) to Color(0xFF7C3AED)
 }
 
 fun categoryIcon(cat: ProductCategory): ImageVector = when (cat) {
-    ProductCategory.ALL -> Icons.Filled.ShoppingBag
+    ProductCategory.ALL -> Icons.Filled.GridView
     ProductCategory.VEGETABLES -> Icons.Filled.Eco
-    ProductCategory.FRUITS -> Icons.Filled.LocalOffer
-    ProductCategory.DAIRY -> Icons.Filled.WaterDrop
-    ProductCategory.GROCERY -> Icons.Filled.LocalGroceryStore
-    ProductCategory.FOOD_ZONE -> Icons.Filled.LocalPizza
+    ProductCategory.FRUITS -> Icons.Filled.LocalFlorist
+    ProductCategory.DAIRY -> Icons.Filled.LocalGroceryStore
+    ProductCategory.GROCERY -> Icons.Filled.ShoppingBag
+    ProductCategory.FOOD_ZONE -> Icons.Filled.Fastfood
     ProductCategory.BAKERY -> Icons.Filled.Cake
     ProductCategory.BEVERAGES -> Icons.Filled.LocalCafe
-    ProductCategory.MEDICINES -> Icons.Filled.MedicalServices
+    ProductCategory.MEDICINES -> Icons.Filled.LocalPharmacy
 }
 
 fun serviceIcon(serviceId: String): ImageVector = when (serviceId) {
     "svc_barber" -> Icons.Filled.ContentCut
-    "svc_beautician" -> Icons.Filled.FaceRetouchingNatural
-    "svc_mobile" -> Icons.Filled.PhoneAndroid
+    "svc_beautician" -> Icons.Filled.Spa
+    "svc_mobile" -> Icons.Filled.Smartphone
     else -> Icons.Filled.Build
-}
-
-private fun formatCountdown(totalSec: Long): String {
-    val h = totalSec / 3600
-    val m = (totalSec % 3600) / 60
-    val s = totalSec % 60
-    return String.format("%02d:%02d:%02d", h, m, s)
 }
