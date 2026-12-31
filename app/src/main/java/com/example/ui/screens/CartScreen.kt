@@ -104,8 +104,9 @@ fun CartScreen(
     var pincode by remember { mutableStateOf("") }
     var deliveryNotes by remember { mutableStateOf("") }
     var showValidationErrors by remember { mutableStateOf(false) }
+    var lastAppliedAddressId by remember { mutableStateOf<String?>(null) }
 
-    // Pre-fill from saved address/profile without overwriting edits the user is typing
+    // Pre-fill and sync whenever customer picks or saves a different address (including Current Location)
     LaunchedEffect(selectedAddress?.id, defaultCustomerName) {
         if (fullName.isBlank()) {
             fullName = selectedAddress?.recipientName?.takeIf { it.isNotBlank() }
@@ -115,17 +116,20 @@ fun CartScreen(
         if (phoneNumber.isBlank() && !selectedAddress?.phoneNumber.isNullOrBlank()) {
             phoneNumber = selectedAddress?.phoneNumber.orEmpty().filter { it.isDigit() }.take(10)
         }
-        if (selectedAddress != null && fullAddress.isBlank()) {
+        if (selectedAddress != null && selectedAddress.id != lastAppliedAddressId) {
+            lastAppliedAddressId = selectedAddress.id
             fullAddress = selectedAddress.addressLine
-        }
-        if (selectedAddress != null && landmark.isBlank()) {
             landmark = selectedAddress.landmark
-        }
-        if (selectedAddress != null && pincode.isBlank()) {
             pincode = selectedAddress.pincode.filter { it.isDigit() }.take(6)
-        }
-        if (deliveryNotes.isBlank() && !selectedAddress?.deliveryNotes.isNullOrBlank()) {
-            deliveryNotes = selectedAddress?.deliveryNotes.orEmpty()
+            if (!selectedAddress.recipientName.isNullOrBlank()) {
+                fullName = selectedAddress.recipientName
+            }
+            if (!selectedAddress.phoneNumber.isNullOrBlank()) {
+                phoneNumber = selectedAddress.phoneNumber.filter { it.isDigit() }.take(10)
+            }
+            if (!selectedAddress.deliveryNotes.isNullOrBlank()) {
+                deliveryNotes = selectedAddress.deliveryNotes
+            }
         }
     }
 
@@ -330,8 +334,11 @@ fun CartScreen(
                                 )
                             }
                         }
-                        TextButton(onClick = onOpenAddressSheet) {
-                            Text("Saved", fontWeight = FontWeight.Bold)
+                        TextButton(
+                            onClick = onOpenAddressSheet,
+                            modifier = Modifier.testTag("cart_address_picker_btn")
+                        ) {
+                            Text("Change / GPS", fontWeight = FontWeight.Bold)
                         }
                     }
 
