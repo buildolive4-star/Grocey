@@ -114,21 +114,22 @@ fun AuthScreen(isAdminLaunch: Boolean = false) {
                 modifier = Modifier.padding(top = 18.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.White,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(84.dp)
+                    shape = CircleShape,
+                    color = Color.Black,
+                    border = BorderStroke(2.5.dp, Color(0xFF60A5FA)),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.size(104.dp)
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.stk_freshcart_logo),
-                        contentDescription = "QuickKart 24 Logo",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.padding(10.dp)
+                        painter = painterResource(R.drawable.ic_kpm_logo),
+                        contentDescription = "KPM Fresh Mart Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
-                    text = if (isAdminOnlyBuild) "QuickKart Admin" else "QuickKart 24",
+                    text = if (isAdminOnlyBuild) "KPM Admin" else "KPM Fresh Mart",
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White
@@ -136,12 +137,12 @@ fun AuthScreen(isAdminLaunch: Boolean = false) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (isAdminOnlyBuild) {
-                        "Live Store, Inventory & Order Control"
+                        "Live Store, Inventory & Delivery Control"
                     } else {
-                        "12-Minute Groceries & Home Services"
+                        "Freshness at Your Doorstep · 12-Min Grocery"
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f)
+                    color = Color.White.copy(alpha = 0.90f)
                 )
             }
 
@@ -157,14 +158,14 @@ fun AuthScreen(isAdminLaunch: Boolean = false) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Sign in to continue",
+                        text = "Sign in to start shopping",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Sync your cart, live order tracking, and store management in real time.",
+                        text = "Order fresh sabzi, dairy & kitchen staples with Cash on Delivery and live order tracking.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -174,14 +175,14 @@ fun AuthScreen(isAdminLaunch: Boolean = false) {
 
                     AuthFeatureRow(
                         icon = Icons.Filled.Bolt,
-                        title = "Instant 12–18 min Express Delivery",
-                        subtitle = "Fresh vegetables, fruits, dairy & hot food"
+                        title = "12-Minute Farm-Fresh Grocery Delivery",
+                        subtitle = "Vegetables, fruits, atta, dal, milk & daily kirana"
                     )
                     Spacer(Modifier.height(12.dp))
                     AuthFeatureRow(
                         icon = Icons.Filled.Storefront,
-                        title = "Live Cloud Catalog & Order Sync",
-                        subtitle = "Real-time Firebase updates from User & Admin panels"
+                        title = "Cash on Delivery & Real-Time Stock",
+                        subtitle = "Live Firebase prices, OTP verification & rider tracking"
                     )
                     Spacer(Modifier.height(12.dp))
                     AuthFeatureRow(
@@ -263,7 +264,7 @@ fun AuthScreen(isAdminLaunch: Boolean = false) {
             }
 
             Text(
-                text = "Powered by QuickKart Cloud · Protected by Google Sign-In",
+                text = "Powered by KPM Fresh Mart · Protected by Google Sign-In",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

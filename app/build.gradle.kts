@@ -23,8 +23,8 @@ android {
     val appMode = (project.findProperty("appMode") as? String)?.uppercase() ?: "BOTH"
     buildConfigField("String", "APP_ROLE", "\"$appMode\"")
     manifestPlaceholders["appLabel"] = when (appMode) {
-      "ADMIN" -> "QuickKart Admin"
-      else -> "QuickKart 24"
+      "ADMIN" -> "KPM Admin"
+      else -> "KPM Fresh Mart"
     }
     manifestPlaceholders["userLauncherEnabled"] = if (appMode == "ADMIN") "false" else "true"
     manifestPlaceholders["adminLauncherEnabled"] = if (appMode == "USER") "false" else "true"

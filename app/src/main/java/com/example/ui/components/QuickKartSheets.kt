@@ -81,6 +81,11 @@ fun ProductDetailBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val isNonVeg = product.id.contains("biryani", ignoreCase = true) ||
+                    product.id.contains("egg", ignoreCase = true) ||
+                    product.name.contains("Chicken", ignoreCase = true) ||
+                    product.name.contains("Egg", ignoreCase = true)
+                GroceryDietMark(isNonVeg = isNonVeg)
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(8.dp)

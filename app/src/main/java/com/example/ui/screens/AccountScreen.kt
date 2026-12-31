@@ -147,7 +147,7 @@ fun AccountScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "QuickKart Admin Control Panel",
+                                    text = "KPM Fresh Mart Admin Panel",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White

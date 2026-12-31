@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "QuickKart 24"
+rootProject.name = "KPM Fresh Mart"
 
 include(":app")

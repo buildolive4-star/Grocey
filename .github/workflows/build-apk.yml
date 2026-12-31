@@ -1,4 +1,4 @@
-name: Build & Download QuickKart User + Admin APKs
+name: Build & Download KPM Fresh Mart APKs
 
 on:
   push:
@@ -143,7 +143,7 @@ jobs:
 
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
-      - name: Build QuickKart USER-ONLY APK (Safe for Customers, No Admin Key)
+      - name: Build KPM Fresh Mart USER-ONLY APK (Safe for Customers, No Admin Key)
         run: |
           set -e
           printf 'IMGBB_API_KEY=MY_IMGBB_API_KEY\n' > .env
@@ -154,10 +154,10 @@ jobs:
           else
             gradle :app:assembleDebug -PappMode=USER --no-daemon --no-configuration-cache --stacktrace
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-User.apk
-          ls -lh dist/QuickKart-User.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/KPM-FreshMart-User.apk
+          ls -lh dist/KPM-FreshMart-User.apk
 
-      - name: Build QuickKart SAME-PHONE Dual-Icon APK (User + Admin on 1 Phone)
+      - name: Build KPM Fresh Mart SAME-PHONE Dual-Icon APK (User + Admin on 1 Phone)
         env:
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
         run: |
@@ -175,10 +175,10 @@ jobs:
           else
             gradle :app:assembleDebug -PappMode=BOTH --no-daemon --no-configuration-cache --stacktrace
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-SamePhone-UserAndAdmin.apk
-          ls -lh dist/QuickKart-SamePhone-UserAndAdmin.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/KPM-FreshMart-SamePhone-UserAndAdmin.apk
+          ls -lh dist/KPM-FreshMart-SamePhone-UserAndAdmin.apk
 
-      - name: Build QuickKart ADMIN-ONLY APK (Standalone Admin Panel)
+      - name: Build KPM Fresh Mart ADMIN-ONLY APK (Standalone Admin Panel)
         env:
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
         run: |
@@ -194,29 +194,29 @@ jobs:
           else
             gradle :app:assembleDebug -PappMode=ADMIN --no-daemon --no-configuration-cache --stacktrace
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk dist/QuickKart-Admin.apk
-          ls -lh dist/QuickKart-Admin.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/KPM-FreshMart-Admin.apk
+          ls -lh dist/KPM-FreshMart-Admin.apk
           rm -f .env
 
       - name: Upload Same-Phone Dual-Icon APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QuickKart-SamePhone-UserAndAdmin-APK
-          path: dist/QuickKart-SamePhone-UserAndAdmin.apk
+          name: KPM-FreshMart-SamePhone-UserAndAdmin-APK
+          path: dist/KPM-FreshMart-SamePhone-UserAndAdmin.apk
           retention-days: 30
 
       - name: Upload User-Only APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QuickKart-User-APK
-          path: dist/QuickKart-User.apk
+          name: KPM-FreshMart-User-APK
+          path: dist/KPM-FreshMart-User.apk
           retention-days: 30
 
       - name: Upload Admin-Only APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QuickKart-Admin-APK
-          path: dist/QuickKart-Admin.apk
+          name: KPM-FreshMart-Admin-APK
+          path: dist/KPM-FreshMart-Admin.apk
           retention-days: 30
 
       - name: Publish All APKs to GitHub Releases
@@ -224,16 +224,16 @@ jobs:
         continue-on-error: true
         with:
           tag_name: latest-apk
-          name: QuickKart 24 (Same-Phone Dual + Separate APKs)
+          name: KPM Fresh Mart (Same-Phone Dual + Separate APKs)
           body: |
             Downloadable Android APKs built automatically via GitHub Actions:
-            - **`QuickKart-SamePhone-UserAndAdmin.apk`** — Install on ONE mobile to get BOTH separate app icons (**QuickKart 24** + **QuickKart Admin**) running side-by-side on the same phone!
-            - **`QuickKart-User.apk`** — Customer-only Grocery & Home Services App (Cash on Delivery, safe to share with customers)
-            - **`QuickKart-Admin.apk`** — Standalone Admin Panel App (Live Orders, Inventory & ImgBB Photo Upload)
+            - **`KPM-FreshMart-SamePhone-UserAndAdmin.apk`** — Install on ONE mobile to get BOTH separate app icons (**KPM Fresh Mart** + **KPM Admin**) running side-by-side on the same phone!
+            - **`KPM-FreshMart-User.apk`** — Customer-only Grocery App (Cash on Delivery, safe to share with customers)
+            - **`KPM-FreshMart-Admin.apk`** — Standalone Admin Panel App (Live Orders, Delivery & ImgBB Photo Upload)
           files: |
-            dist/QuickKart-SamePhone-UserAndAdmin.apk
-            dist/QuickKart-User.apk
-            dist/QuickKart-Admin.apk
+            dist/KPM-FreshMart-SamePhone-UserAndAdmin.apk
+            dist/KPM-FreshMart-User.apk
+            dist/KPM-FreshMart-Admin.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

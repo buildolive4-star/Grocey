@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +27,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Icon
@@ -53,6 +56,32 @@ import androidx.compose.ui.unit.sp
 import com.example.data.firebase.ProductDoc
 import com.example.ui.theme.LocalQuickKartExtras
 
+/**
+ * Standard Indian Grocery Pure-Veg / Egg indicator square badge.
+ */
+@Composable
+fun GroceryDietMark(
+    isNonVeg: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val dotColor = if (isNonVeg) Color(0xFFB91C1C) else Color(0xFF0C831F)
+    Box(
+        modifier = modifier
+            .size(14.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color.White.copy(alpha = 0.94f))
+            .border(1.2.dp, dotColor, RoundedCornerShape(3.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+    }
+}
+
 @Composable
 fun CrispProductCard(
     product: ProductDoc,
@@ -66,6 +95,11 @@ fun CrispProductCard(
 ) {
     val extras = LocalQuickKartExtras.current
     val outOfStock = product.stockInt <= 0
+    val isNonVeg = product.id.contains("biryani", ignoreCase = true) ||
+        product.id.contains("egg", ignoreCase = true) ||
+        product.name.contains("Chicken", ignoreCase = true) ||
+        product.name.contains("Egg", ignoreCase = true)
+
     val heartScale by animateFloatAsState(
         targetValue = if (isWishlisted) 1.18f else 1f,
         animationSpec = spring(
@@ -80,12 +114,12 @@ fun CrispProductCard(
         shape = RoundedCornerShape(18.dp),
         surfaceColor = MaterialTheme.colorScheme.surface,
         ledgeColor = if (quantityInCart > 0) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
         } else {
             MaterialTheme.colorScheme.outlineVariant
         },
         borderColor = if (quantityInCart > 0) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
         } else {
             MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
         },
@@ -93,18 +127,18 @@ fun CrispProductCard(
         tiltDegrees = 5f,
         modifier = modifier.testTag("product_card_${product.id}")
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            // 3D Recessed Studio Stage with soft pedestal ground shadow
+        Column(modifier = Modifier.padding(9.dp)) {
+            // 3D Recessed Grocery Produce Stage
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(116.dp)
+                    .height(114.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.verticalGradient(
                             listOf(
                                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f)
                             )
                         )
                     )
@@ -118,7 +152,7 @@ fun CrispProductCard(
                         .padding(bottom = 4.dp)
                 )
 
-                // Soft 3D pedestal shadow below artwork
+                // Soft 3D pedestal shadow below grocery item
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -147,12 +181,51 @@ fun CrispProductCard(
                         Text(
                             text = "${product.discountPercent}% OFF",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold
                             ),
                             color = Color.White,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                         )
+                    }
+                }
+
+                // Pure-Veg / Egg badge at bottom-start + Organic Leaf badge if organic
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GroceryDietMark(isNonVeg = isNonVeg)
+                    if (product.organic) {
+                        Surface(
+                            color = extras.savingsGreenBg.copy(alpha = 0.95f),
+                            shape = RoundedCornerShape(5.dp),
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Eco,
+                                    contentDescription = "Organic",
+                                    tint = extras.savingsGreenText,
+                                    modifier = Modifier.size(9.dp)
+                                )
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = "FRESH",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = extras.savingsGreenText
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -167,7 +240,7 @@ fun CrispProductCard(
                         shadowElevation = 3.dp,
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(28.dp)
                             .graphicsLayer {
                                 scaleX = heartScale
                                 scaleY = heartScale
@@ -178,7 +251,7 @@ fun CrispProductCard(
                                 imageVector = if (isWishlisted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 contentDescription = if (isWishlisted) "Remove from favorites" else "Save to favorites",
                                 tint = if (isWishlisted) extras.coralBadge else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
@@ -202,34 +275,45 @@ fun CrispProductCard(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(7.dp))
 
-            // Unit & Rating Row
+            // Grocery ETA + Pack Size Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(6.dp)
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(5.dp)
                 ) {
-                    Text(
-                        text = product.unitLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(10.dp)
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = product.categoryEnum.etaLabel.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Filled.Star,
                         contentDescription = null,
                         tint = extras.starAmber,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                     Spacer(Modifier.width(2.dp))
                     Text(
@@ -241,7 +325,7 @@ fun CrispProductCard(
                 }
             }
 
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(4.dp))
 
             Text(
                 text = product.name,
@@ -253,7 +337,19 @@ fun CrispProductCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(2.dp))
+
+            // Prominent Grocery Weight / Pack Tag
+            Text(
+                text = product.unitLabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.height(7.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -333,7 +429,7 @@ fun QuantityStepperPill(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp)
                     )
                 }
             }

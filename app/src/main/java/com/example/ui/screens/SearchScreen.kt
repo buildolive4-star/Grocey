@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,18 @@ import androidx.compose.ui.unit.dp
 import com.example.data.firebase.ProductDoc
 import com.example.ui.components.CrispProductCard
 
+private val POPULAR_GROCERY_TERMS = listOf(
+    "Onion",
+    "Tomato",
+    "Milk",
+    "Paneer",
+    "Atta",
+    "Basmati",
+    "Apple",
+    "Mustard Oil"
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     query: String,
@@ -46,6 +61,7 @@ fun SearchScreen(
     onDecrementProduct: (ProductDoc) -> Unit,
     onToggleWishlist: (String) -> Unit,
     onBack: () -> Unit,
+    hasFloatingCart: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -85,7 +101,7 @@ fun SearchScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = onQueryChange,
-                    placeholder = { Text("Search groceries, dairy, biryani…") },
+                    placeholder = { Text("Search sabzi, atta, milk, paneer, oil…") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -104,6 +120,35 @@ fun SearchScreen(
             }
         }
 
+        if (query.isBlank()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = "Popular Grocery Searches",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    POPULAR_GROCERY_TERMS.forEach { term ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { onQueryChange(term) },
+                            label = { Text(term, fontWeight = FontWeight.SemiBold) },
+                            modifier = Modifier.testTag("popular_search_$term")
+                        )
+                    }
+                }
+            }
+        }
+
         if (results.isEmpty()) {
             Column(
                 modifier = Modifier
@@ -113,13 +158,13 @@ fun SearchScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "No matching items found",
+                    text = "No matching groceries found",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Try searching for onion, apple, milk, paneer, or pizza.",
+                    text = "Try searching for onion, tomato, atta, milk, paneer, or apple.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -127,7 +172,12 @@ fun SearchScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = if (hasFloatingCart) 96.dp else 20.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(

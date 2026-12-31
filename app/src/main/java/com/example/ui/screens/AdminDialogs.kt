@@ -445,7 +445,7 @@ fun AdminCouponCreatorSheet(
                     val doc = CouponDoc(
                         code = code.trim().uppercase(),
                         title = title.trim().ifBlank { "Special Offer" },
-                        description = description.trim().ifBlank { "Valid on QuickKart orders" },
+                        description = description.trim().ifBlank { "Valid on KPM Fresh Mart orders" },
                         minOrder = (minOrderStr.toLongOrNull() ?: 0L),
                         flatDiscount = if (freeDeliveryOnly) 0L else (flatStr.toLongOrNull() ?: 0L),
                         percentDiscount = if (freeDeliveryOnly) 0L else (percentStr.toLongOrNull() ?: 0L).coerceAtMost(90L),

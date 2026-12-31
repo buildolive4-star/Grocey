@@ -136,7 +136,7 @@ fun AdminPanelScreen(
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "QuickKart Admin",
+                                text = "KPM Fresh Mart Admin",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White

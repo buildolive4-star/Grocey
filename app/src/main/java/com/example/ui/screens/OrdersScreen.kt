@@ -79,7 +79,7 @@ fun OrdersScreen(
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                text = "Real-time rider updates synced from QuickKart Store",
+                text = "Real-time rider updates synced from KPM Fresh Mart",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
